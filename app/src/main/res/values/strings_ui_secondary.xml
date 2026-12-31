@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Highlights / Money -->
+    <string name="highlights_money_empty_title">No transactions yet</string>
+    <string name="money_empty_title">No transactions</string>
+    <string name="money_open_entry">Open message</string>
+
+    <!-- Stats -->
+    <string name="stats_empty_title">No stats yet</string>
+    <string name="stats_empty_body">Stats appear once messages arrive</string>
+
+    <!-- Blocked -->
+    <string name="blocked_open_conversation">Open conversation</string>
+</resources>

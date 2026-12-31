@@ -1,97 +1,101 @@
 package com.praveenpuglia.cleansms.ui.highlights
 
-import com.praveenpuglia.cleansms.WhatsNew
-import com.praveenpuglia.cleansms.ui.NewDot
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SmallFloatingActionButton
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.semantics.Role
-import com.praveenpuglia.cleansms.ui.ContactAvatar
-import kotlinx.coroutines.launch
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.animation.core.Animatable
-import com.praveenpuglia.cleansms.ui.EmptyStateShape
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.google.android.material.color.MaterialColors
 import com.praveenpuglia.cleansms.R
+import com.praveenpuglia.cleansms.WhatsNew
 import com.praveenpuglia.cleansms.highlights.AccountBalance
+import com.praveenpuglia.cleansms.highlights.AmountPrivacy
 import com.praveenpuglia.cleansms.highlights.Channel
 import com.praveenpuglia.cleansms.highlights.Direction
 import com.praveenpuglia.cleansms.highlights.Instrument
 import com.praveenpuglia.cleansms.highlights.MoneyEntry
 import com.praveenpuglia.cleansms.highlights.MoneyLedger
-import com.praveenpuglia.cleansms.highlights.AmountPrivacy
+import com.praveenpuglia.cleansms.ui.ContactAvatar
+import com.praveenpuglia.cleansms.ui.DateFormats
+import com.praveenpuglia.cleansms.ui.EmptyState
+import com.praveenpuglia.cleansms.ui.EmptyStateCompact
+import com.praveenpuglia.cleansms.ui.NewDot
+import com.praveenpuglia.cleansms.ui.components.AppIconButton
+import com.praveenpuglia.cleansms.ui.components.ScreenHeader
+import com.praveenpuglia.cleansms.ui.rememberIs24Hour
+import com.praveenpuglia.cleansms.ui.rememberLocale
+import com.praveenpuglia.cleansms.ui.rowClickable
+import com.praveenpuglia.cleansms.ui.theme.Spacing
+import com.praveenpuglia.cleansms.ui.theme.moneyColors
+import com.praveenpuglia.cleansms.ui.theme.tabular
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
+import kotlin.math.roundToLong
+import kotlinx.coroutines.launch
 
 /** The Highlights tab: what the parser read from this phone's messages, marked experimental throughout. */
 @Composable
@@ -103,17 +107,19 @@ fun HighlightsScreen(
     onOpenSettings: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.background) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().systemBarsPadding(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item { Header(onOpenSettings) }
-            item {
-                when {
-                    loadFailed -> Text(stringResource(R.string.highlights_load_failed), style = MaterialTheme.typography.bodyMedium)
-                    entries == null -> Loading()
-                    else -> MoneyCard(entries, onOpenMoney, onOpenEntry)
+        Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(
+                modifier = Modifier.fillMaxHeight().widthIn(max = 640.dp).fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = Spacing.Page, vertical = Spacing.Lg),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Lg),
+            ) {
+                item { Header(onOpenSettings) }
+                item {
+                    when {
+                        loadFailed -> Text(stringResource(R.string.highlights_load_failed), style = MaterialTheme.typography.bodyMedium)
+                        entries == null -> Loading()
+                        else -> MoneyCard(entries, onOpenMoney, onOpenEntry)
+                    }
                 }
             }
         }
@@ -122,24 +128,27 @@ fun HighlightsScreen(
 
 @Composable
 private fun Header(onOpenSettings: () -> Unit) {
-    // Lined up with the Messages header: title 20dp and icons 12dp from the screen edges (the list pads by 16dp)
-    Column(Modifier.padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.Xs)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(R.string.highlights_title),
                 style = MaterialTheme.typography.headlineMediumEmphasized,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-            Box(Modifier.weight(1f).padding(start = 8.dp)) { ExperimentalLabel() }
-            Row(Modifier.offset(x = 4.dp)) {
-                HideAmountsButton()
-                MoreMenu(onOpenSettings)
-            }
+            HideAmountsButton()
+            MoreMenu(onOpenSettings)
         }
+        Text(
+            stringResource(R.string.highlights_experimental),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Text(
             stringResource(R.string.highlights_note),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(end = 4.dp),
         )
     }
 }
@@ -149,12 +158,11 @@ private fun Header(onOpenSettings: () -> Unit) {
 private fun HideAmountsButton() {
     val context = LocalContext.current
     val hidden = AmountPrivacy.hidden
-    IconButton(onClick = { AmountPrivacy.toggle(context) }) {
-        Icon(
-            painterResource(if (hidden) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
-            contentDescription = stringResource(if (hidden) R.string.highlights_show_amounts else R.string.highlights_hide_amounts),
-        )
-    }
+    AppIconButton(
+        onClick = { AmountPrivacy.toggle(context) },
+        icon = painterResource(if (hidden) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
+        contentDescription = stringResource(if (hidden) R.string.highlights_show_amounts else R.string.highlights_hide_amounts),
+    )
 }
 
 /** Highlights' overflow menu: Settings for now, Highlights shortcuts later. */
@@ -162,11 +170,11 @@ private fun HideAmountsButton() {
 private fun MoreMenu(onOpenSettings: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { expanded = true }) {
-            BadgedBox(badge = { if (WhatsNew.unseen) NewDot() }) {
-                Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.main_more_options))
-            }
-        }
+        AppIconButton(
+            onClick = { expanded = true },
+            icon = painterResource(R.drawable.ic_more_vert),
+            contentDescription = stringResource(R.string.main_more_options),
+        )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.settings_title)) },
@@ -190,19 +198,8 @@ private fun Modifier.hiddenAmount(): Modifier {
 }
 
 @Composable
-private fun ExperimentalLabel() {
-    Surface(
-        color = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        shape = MaterialTheme.shapes.small,
-    ) {
-        Text(stringResource(R.string.highlights_experimental), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
-    }
-}
-
-@Composable
 private fun Loading() {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.Md)) {
         LoadingIndicator(Modifier.size(36.dp))
         Text(stringResource(R.string.highlights_loading), style = MaterialTheme.typography.bodyMedium)
     }
@@ -211,36 +208,36 @@ private fun Loading() {
 @Composable
 private fun MoneyCard(entries: List<MoneyEntry>, onOpenMoney: () -> Unit, onOpenEntry: (MoneyEntry) -> Unit) {
     val month = YearMonth.now()
+    val locale = rememberLocale()
     val (spent, received) = remember(entries, month) { MoneyLedger.totals(entries, month.startMillis(), month.plusMonths(1).startMillis()) }
     val balances = remember(entries) { MoneyLedger.balances(entries).take(MAX_BALANCES) }
     OutlinedCard(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = Spacing.Lg, end = Spacing.Xs, top = Spacing.Xs), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.highlights_money), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            if (entries.isNotEmpty()) TextButton(onClick = onOpenMoney) { Text(stringResource(R.string.highlights_see_all)) }
+            if (entries.isNotEmpty()) TextButton(onClick = onOpenMoney, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.highlights_see_all)) }
         }
         if (entries.isEmpty()) {
-            Text(
-                stringResource(R.string.highlights_money_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(16.dp),
+            EmptyStateCompact(
+                title = stringResource(R.string.highlights_money_empty_title),
+                body = stringResource(R.string.highlights_money_empty),
+                modifier = Modifier.fillMaxWidth().padding(Spacing.Lg),
             )
             return@OutlinedCard
         }
         Text(
-            stringResource(R.string.highlights_month_so_far, month.format(DateTimeFormatter.ofPattern("LLLL", locale()))),
+            stringResource(R.string.highlights_month_so_far, month.format(DateTimeFormatter.ofPattern("LLLL", locale))),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier.padding(horizontal = Spacing.Lg),
         )
-        Totals(spent, received, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        Totals(spent, received, Modifier.padding(horizontal = Spacing.Lg, vertical = Spacing.Sm))
         balances.forEach { BalanceRow(it) }
-        HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(Modifier.padding(top = Spacing.Sm), color = MaterialTheme.colorScheme.outlineVariant)
         Text(
             stringResource(R.string.highlights_latest),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            modifier = Modifier.padding(start = Spacing.Lg, end = Spacing.Lg, top = Spacing.Md),
         )
         entries.take(MAX_RECENT).forEach { MoneyRow(it, timeOnly = false, showAccount = true, onClick = { onOpenEntry(it) }) }
     }
@@ -248,9 +245,10 @@ private fun MoneyCard(entries: List<MoneyEntry>, onOpenMoney: () -> Unit, onOpen
 
 @Composable
 private fun Totals(spentPaise: Long, receivedPaise: Long, modifier: Modifier = Modifier) {
+    val money = moneyColors()
     Row(modifier.fillMaxWidth()) {
-        Figure(stringResource(R.string.money_spent), spentPaise, MaterialTheme.colorScheme.error, Modifier.weight(1f))
-        Figure(stringResource(R.string.money_received), receivedPaise, creditColor(), Modifier.weight(1f))
+        Figure(stringResource(R.string.money_spent), spentPaise, money.debit, Modifier.weight(1f))
+        Figure(stringResource(R.string.money_received), receivedPaise, money.credit, Modifier.weight(1f))
     }
 }
 
@@ -260,16 +258,22 @@ private fun Figure(label: String, paise: Long, color: Color, modifier: Modifier)
     val counter = remember { Animatable(0f) }
     val spec = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
     LaunchedEffect(paise) { counter.animateTo(paise.toFloat(), spec) }
-    val shown = if (counter.isRunning) counter.value.toLong() else paise
+    // Whole rupees while counting so the figure does not jitter on the way to its exact value
+    val shown = if (counter.isRunning) (counter.value / 100f).roundToLong() * 100 else paise
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(AmountPrivacy.rupees(shown), style = MaterialTheme.typography.headlineSmallEmphasized, color = color, modifier = Modifier.hiddenAmount())
+        Text(
+            AmountPrivacy.rupees(shown),
+            style = MaterialTheme.typography.headlineSmallEmphasized.tabular(),
+            color = color,
+            modifier = Modifier.hiddenAmount(),
+        )
     }
 }
 
 @Composable
 private fun BalanceRow(balance: AccountBalance) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.Lg, vertical = Spacing.Sm), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(sourceLabel(balance.institution.name, balance.instrument, balance.accountTail), style = MaterialTheme.typography.bodyLarge)
             Text(
@@ -278,7 +282,7 @@ private fun BalanceRow(balance: AccountBalance) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Text(AmountPrivacy.rupees(balance.balancePaise), style = MaterialTheme.typography.titleMedium, modifier = Modifier.hiddenAmount())
+        Text(AmountPrivacy.rupees(balance.balancePaise), style = MaterialTheme.typography.titleMedium.tabular(), modifier = Modifier.hiddenAmount())
     }
 }
 
@@ -287,19 +291,23 @@ private fun BalanceRow(balance: AccountBalance) {
 private fun MoneyRow(entry: MoneyEntry, timeOnly: Boolean, showAccount: Boolean, onClick: () -> Unit) {
     val txn = entry.txn
     val credit = txn.direction == Direction.CREDIT
+    val money = moneyColors()
+    val locale = rememberLocale()
+    val is24Hour = rememberIs24Hour()
     val amountColor = when {
         entry.ownTransfer -> MaterialTheme.colorScheme.onSurfaceVariant
-        credit -> creditColor()
-        else -> MaterialTheme.colorScheme.error
+        credit -> money.credit
+        else -> money.debit
     }
+    val openLabel = stringResource(R.string.money_open_entry)
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .rowClickable(onClick = onClick, onClickLabel = openLabel)
+            .padding(horizontal = Spacing.Page, vertical = Spacing.Md),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Lg),
     ) {
         Surface(
             shape = CircleShape,
@@ -322,7 +330,7 @@ private fun MoneyRow(entry: MoneyEntry, timeOnly: Boolean, showAccount: Boolean,
                 listOfNotNull(
                     if (showAccount) accountLabel(entry) else null,
                     channelLabel(txn.channel),
-                    if (timeOnly) timeFormat.format(entry.date.toLocalTime()) else whenLabel(entry.date, withTime = true),
+                    if (timeOnly) DateFormats.time(entry.date, is24Hour, locale) else whenLabel(entry.date, withTime = true),
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -336,7 +344,7 @@ private fun MoneyRow(entry: MoneyEntry, timeOnly: Boolean, showAccount: Boolean,
         val amount = AmountPrivacy.rupees(txn.amountPaise)
         Text(
             stringResource(if (credit) R.string.money_credit else R.string.money_debit, amount),
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.tabular(),
             color = amountColor,
             modifier = Modifier.hiddenAmount(),
         )
@@ -377,51 +385,32 @@ private fun channelLabel(channel: Channel?): String? = when (channel) {
 /** "9:12 AM" (or "Today" without [withTime]), "Yesterday", "Thu, 27 Nov". */
 @Composable
 private fun whenLabel(millis: Long, withTime: Boolean): String {
+    val locale = rememberLocale()
+    val is24Hour = rememberIs24Hour()
     val day = millis.toLocalDate()
     val today = LocalDate.now()
-    val time = timeFormat.format(millis.toLocalTime())
     return when (day) {
-        today -> if (withTime) time else stringResource(R.string.money_today)
-        today.minusDays(1) -> stringResource(R.string.money_yesterday)
-        else -> dayFormat(locale()).format(day)
+        today -> if (withTime) DateFormats.time(millis, is24Hour, locale) else stringResource(R.string.date_today)
+        today.minusDays(1) -> stringResource(R.string.date_yesterday)
+        else -> "${DateFormats.shortWeekday(millis, locale)}, ${DateFormats.shortDate(millis, locale)}"
     }
 }
 
 @Composable
-private fun dayLabel(day: LocalDate): String = when (day) {
-    LocalDate.now() -> stringResource(R.string.money_today)
-    LocalDate.now().minusDays(1) -> stringResource(R.string.money_yesterday)
-    else -> dayFormat(locale()).format(day)
+private fun dayLabel(day: LocalDate): String {
+    val zone = ZoneId.systemDefault()
+    val millis = day.atStartOfDay(zone).toInstant().toEpochMilli()
+    return DateFormats.dayLabel(
+        timestamp = millis,
+        nowMillis = System.currentTimeMillis(),
+        locale = rememberLocale(),
+        zone = zone,
+        todayLabel = stringResource(R.string.date_today),
+        yesterdayLabel = stringResource(R.string.date_yesterday),
+    )
 }
-
-private fun dayFormat(locale: Locale): DateTimeFormatter =
-    DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEdMMM"), locale)
-
-@Composable
-private fun locale(): Locale = LocalConfiguration.current.locales[0]
 
 private fun Long.toLocalDate(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalDate()
-
-private fun Long.toLocalTime(): LocalTime = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalTime()
-
-/** "9:12 AM", as the inbox and threads show times. */
-private val timeFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
-
-/**
- * Material has no green role, so credits use a fixed green harmonised toward the wallpaper's primary
- * (M3's custom-colour approach), light or dark to match the scheme. Debits use the scheme's error red.
- */
-@Composable
-private fun creditColor(): Color {
-    val scheme = MaterialTheme.colorScheme
-    val dark = scheme.surface.luminance() < 0.5f
-    return remember(scheme.primary, dark) {
-        Color(MaterialColors.harmonize(if (dark) CREDIT_GREEN_DARK else CREDIT_GREEN_LIGHT, scheme.primary.toArgb()))
-    }
-}
-
-private const val CREDIT_GREEN_LIGHT = 0xFF146C2E.toInt()
-private const val CREDIT_GREEN_DARK = 0xFF7DDA8F.toInt()
 
 private fun YearMonth.startMillis(): Long = atDay(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
@@ -449,43 +438,45 @@ fun MoneyScreen(
     LaunchedEffect(month, picked, direction) { listState.scrollToItem(0) }
 
     Surface(color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize().systemBarsPadding()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.settings_back))
-                }
-                Text(stringResource(R.string.highlights_money), style = MaterialTheme.typography.headlineMediumEmphasized, modifier = Modifier.padding(start = 8.dp))
-                Box(Modifier.padding(start = 8.dp).weight(1f)) { ExperimentalLabel() }
-                HideAmountsButton()
-                if (entries != null) {
-                    IconButton(onClick = { filtering = true }) {
-                        BadgedBox(badge = { if (filtered) Badge() }) {
-                            Icon(painterResource(R.drawable.ic_filter_list), contentDescription = stringResource(R.string.money_filter))
+        Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.fillMaxHeight().widthIn(max = 640.dp).fillMaxWidth()) {
+                ScreenHeader(
+                    title = stringResource(R.string.highlights_money),
+                    onBack = onBack,
+                    subtitle = stringResource(R.string.highlights_experimental),
+                    actions = {
+                        HideAmountsButton()
+                        if (entries != null) {
+                            AppIconButton(onClick = { filtering = true }) {
+                                BadgedBox(badge = { if (filtered) Badge() }) {
+                                    Icon(painterResource(R.drawable.ic_filter_list), contentDescription = stringResource(R.string.money_filter))
+                                }
+                            }
                         }
-                    }
-                }
-            }
-            when {
-                loadFailed -> Text(stringResource(R.string.highlights_load_failed), Modifier.padding(16.dp))
-                entries == null -> Box(Modifier.padding(16.dp)) { Loading() }
-                else -> {
-                    MonthBar(month) { month = it }
-                    val inAccounts = if (picked.isEmpty()) monthEntries else monthEntries.filter { accountKey(it) in picked }
-                    val (spent, received) = remember(inAccounts) { MoneyLedger.totals(inAccounts, Long.MIN_VALUE, Long.MAX_VALUE) }
-                    Totals(spent, received, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                    if (filtered) {
-                        FilterSummary(picked.size, direction) {
-                            accounts = emptySet()
-                            direction = null
+                    },
+                )
+                when {
+                    loadFailed -> Text(stringResource(R.string.highlights_load_failed), Modifier.padding(Spacing.Page))
+                    entries == null -> Box(Modifier.padding(Spacing.Page)) { Loading() }
+                    else -> {
+                        MonthBar(month) { month = it }
+                        val inAccounts = if (picked.isEmpty()) monthEntries else monthEntries.filter { accountKey(it) in picked }
+                        val (spent, received) = remember(inAccounts) { MoneyLedger.totals(inAccounts, Long.MIN_VALUE, Long.MAX_VALUE) }
+                        Totals(spent, received, Modifier.padding(horizontal = Spacing.Page, vertical = Spacing.Sm))
+                        if (filtered) {
+                            FilterSummary(picked.size, direction) {
+                                accounts = emptySet()
+                                direction = null
+                            }
                         }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        MoneyList(
+                            shown = inAccounts.filter { direction == null || it.txn.direction == direction },
+                            showAccount = picked.size != 1,
+                            listState = listState,
+                            onOpenEntry = onOpenEntry,
+                        )
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    MoneyList(
-                        shown = inAccounts.filter { direction == null || it.txn.direction == direction },
-                        showAccount = picked.size != 1,
-                        listState = listState,
-                        onOpenEntry = onOpenEntry,
-                    )
                 }
             }
         }
@@ -513,24 +504,30 @@ private fun accountKey(entry: MoneyEntry) = "${entry.institution.id}|${entry.txn
 
 @Composable
 private fun MonthBar(month: YearMonth, onMonthChange: (YearMonth) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { onMonthChange(month.minusMonths(1)) }) {
-            Icon(painterResource(R.drawable.ic_chevron_left), contentDescription = stringResource(R.string.money_previous_month))
-        }
+    val locale = rememberLocale()
+    Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.Sm), verticalAlignment = Alignment.CenterVertically) {
+        AppIconButton(
+            onClick = { onMonthChange(month.minusMonths(1)) },
+            icon = painterResource(R.drawable.ic_chevron_left),
+            contentDescription = stringResource(R.string.money_previous_month),
+        )
         Text(
-            month.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale(), "LLLLyyyy"))),
+            month.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "LLLLyyyy"))),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.weight(1f),
         )
-        IconButton(onClick = { onMonthChange(month.plusMonths(1)) }, enabled = month < YearMonth.now()) {
-            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = stringResource(R.string.money_next_month))
-        }
+        AppIconButton(
+            onClick = { onMonthChange(month.plusMonths(1)) },
+            icon = painterResource(R.drawable.ic_chevron_right),
+            contentDescription = stringResource(R.string.money_next_month),
+            enabled = month < YearMonth.now(),
+        )
     }
 }
 
 @Composable
 private fun FilterSummary(accounts: Int, direction: Direction?, onClear: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = Spacing.Page, end = Spacing.Xs), verticalAlignment = Alignment.CenterVertically) {
         Text(
             listOfNotNull(
                 if (accounts == 0) stringResource(R.string.money_all_accounts) else pluralStringResource(R.plurals.money_accounts_picked, accounts, accounts),
@@ -540,7 +537,7 @@ private fun FilterSummary(accounts: Int, direction: Direction?, onClear: () -> U
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = onClear) { Text(stringResource(R.string.money_filter_clear)) }
+        TextButton(onClick = onClear, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.money_filter_clear)) }
     }
 }
 
@@ -553,14 +550,11 @@ private fun MoneyList(shown: List<MoneyEntry>, showAccount: Boolean, listState: 
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 88.dp)) {
             if (days.isEmpty()) {
                 item {
-                    Column(Modifier.fillParentMaxWidth().padding(top = 64.dp, start = 32.dp, end = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        EmptyStateShape(R.drawable.ic_sync_alt)
-                        Text(
+                    Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
+                        EmptyState(
+                            R.drawable.ic_inbox,
+                            stringResource(R.string.money_empty_title),
                             stringResource(R.string.money_month_empty),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(top = 20.dp),
                         )
                     }
                 }
@@ -571,11 +565,17 @@ private fun MoneyList(shown: List<MoneyEntry>, showAccount: Boolean, listState: 
                         dayLabel(day),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                        modifier = Modifier.padding(start = Spacing.Page, end = Spacing.Page, top = Spacing.Lg, bottom = Spacing.Xs),
                     )
                 }
                 items(dayEntries, key = { it.messageId }) {
-                    Box(Modifier.animateItem()) { MoneyRow(it, timeOnly = true, showAccount = showAccount, onClick = { onOpenEntry(it) }) }
+                    Box(
+                        Modifier.animateItem(
+                            fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                            placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                            fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                        )
+                    ) { MoneyRow(it, timeOnly = true, showAccount = showAccount, onClick = { onOpenEntry(it) }) }
                 }
             }
             if (days.isNotEmpty()) {
@@ -584,14 +584,14 @@ private fun MoneyList(shown: List<MoneyEntry>, showAccount: Boolean, listState: 
                         stringResource(R.string.money_tap_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        modifier = Modifier.fillMaxWidth().padding(Spacing.Page),
                     )
                 }
             }
         }
         AnimatedVisibility(
             scrolled,
-            Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            Modifier.align(Alignment.BottomEnd).padding(Spacing.Lg),
             enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) + scaleIn(MaterialTheme.motionScheme.fastSpatialSpec()),
             exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + scaleOut(MaterialTheme.motionScheme.fastSpatialSpec()),
         ) {
@@ -616,13 +616,13 @@ private fun FilterSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+        LazyColumn(contentPadding = PaddingValues(bottom = Spacing.Lg)) {
             item {
-                Text(stringResource(R.string.money_filter), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp))
+                Text(stringResource(R.string.money_filter), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = Spacing.Xl))
             }
             item { SheetHeading(stringResource(R.string.money_filter_type)) }
             item {
-                Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.padding(horizontal = Spacing.Xl), horizontalArrangement = Arrangement.spacedBy(Spacing.Sm)) {
                     listOf(null to R.string.money_filter_all, Direction.DEBIT to R.string.money_spent, Direction.CREDIT to R.string.money_received).forEach { (value, label) ->
                         FilterChip(selected = direction == value, onClick = { onDirection(value) }, label = { Text(stringResource(label)) })
                     }
@@ -635,9 +635,9 @@ private fun FilterSheet(
                     Modifier
                         .fillMaxWidth()
                         .toggleable(value = choice.key in picked, role = Role.Checkbox, onValueChange = { onToggle(choice.key) })
-                        .padding(horizontal = 24.dp, vertical = 8.dp),
+                        .padding(horizontal = Spacing.Xl, vertical = Spacing.Sm),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.Lg),
                 ) {
                     ContactAvatar(
                         label = name,
@@ -658,10 +658,13 @@ private fun FilterSheet(
                 }
             }
             item {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 24.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onClear) { Text(stringResource(R.string.money_filter_clear)) }
+                Row(Modifier.fillMaxWidth().padding(start = Spacing.Lg, end = Spacing.Xl, top = Spacing.Lg), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onClear, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.money_filter_clear)) }
                     Box(Modifier.weight(1f))
-                    Button(onClick = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } }) {
+                    Button(
+                        onClick = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } },
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
                         Text(stringResource(R.string.money_filter_done))
                     }
                 }
@@ -672,7 +675,7 @@ private fun FilterSheet(
 
 @Composable
 private fun SheetHeading(text: String, hint: String? = null) {
-    Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp)) {
+    Column(Modifier.padding(start = Spacing.Xl, end = Spacing.Xl, top = Spacing.Xl, bottom = Spacing.Sm)) {
         Text(text, style = MaterialTheme.typography.titleSmall)
         hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }

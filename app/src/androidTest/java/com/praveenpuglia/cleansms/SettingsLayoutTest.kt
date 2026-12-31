@@ -63,7 +63,7 @@ class SettingsLayoutTest {
                     composeRule.onNodeWithContentDescription("Back").performClick()
                     composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(SettingsTestTags.section(section)).fetchSemanticsNodes().isNotEmpty() }
                 }
-                composeRule.onNodeWithText("0 of 1 on").assertExists()
+                composeRule.onNodeWithText(context.getString(R.string.settings_summary_highlights_off)).assertExists()
             }
         } finally {
             AppSettings.setFeatureEnabled(context, feature, true)

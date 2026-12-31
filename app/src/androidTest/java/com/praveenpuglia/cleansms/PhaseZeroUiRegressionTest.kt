@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -73,9 +74,10 @@ class PhaseZeroUiRegressionTest {
         prefs.edit().putBoolean("onboarding_completed", false).commit()
 
         ActivityScenario.launch(MainActivity::class.java).use {
-            composeRule.onNodeWithText("Welcome to Clean SMS").assertIsDisplayed()
+            composeRule.onNodeWithText("Set up Clean SMS").assertIsDisplayed()
             composeRule.onNodeWithContentDescription("Clean SMS logo").assertIsDisplayed()
-            composeRule.onNodeWithTag(OnboardingTestTags.SET_DEFAULT).assertIsNotEnabled()
+            // Already the default SMS app: the first step collapses to its completed label
+            composeRule.onNodeWithTag(OnboardingTestTags.SET_DEFAULT).assertTextEquals("Completed")
             composeRule.onNodeWithTag(BACKGROUND_BANNER_TAG).assertDoesNotExist()
             composeRule.onNodeWithTag(OnboardingTestTags.CONTINUE).assertIsEnabled().performClick()
             composeRule.onNodeWithTag(MainInboxTestTags.HEADER).assertIsDisplayed()
@@ -230,7 +232,8 @@ class PhaseZeroUiRegressionTest {
             composeRule.onNodeWithText("Personal").assertIsDisplayed()
             composeRule.onNodeWithTag(MainInboxTestTags.tab(1)).assertIsSelected()
             composeRule.onNodeWithTag(MainInboxTestTags.tabUnread(0), useUnmergedTree = true).assertExists()
-            composeRule.onNodeWithTag(MainInboxTestTags.tabUnread(1), useUnmergedTree = true).assertExists()
+            // The selected tab doesn't carry an unread dot
+            composeRule.onNodeWithTag(MainInboxTestTags.tabUnread(1), useUnmergedTree = true).assertDoesNotExist()
             composeRule.onNodeWithTag(MainInboxTestTags.tabUnread(2), useUnmergedTree = true).assertExists()
             composeRule.onNodeWithTag(MainInboxTestTags.otpCode(googleMessageId)).performClick()
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

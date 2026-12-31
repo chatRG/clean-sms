@@ -3,8 +3,10 @@ package com.praveenpuglia.cleansms
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -46,12 +48,12 @@ class OnboardingScreenTest {
         }
 
         composeRule.runOnIdle { state = state.copy(isDefaultSmsApp = true) }
-        composeRule.onNodeWithTag(OnboardingTestTags.SET_DEFAULT).assertIsNotEnabled()
+        composeRule.onNodeWithTag(OnboardingTestTags.SET_DEFAULT).assertTextEquals("Completed").assertHasNoClickAction()
         composeRule.onNodeWithTag(OnboardingTestTags.ALLOW_BACKGROUND).assertIsEnabled()
         composeRule.onNodeWithTag(OnboardingTestTags.CONTINUE).assertIsEnabled()
 
         composeRule.runOnIdle { state = state.copy(isBatteryOptimizationIgnored = true) }
-        composeRule.onNodeWithTag(OnboardingTestTags.ALLOW_BACKGROUND).assertIsNotEnabled()
+        composeRule.onNodeWithTag(OnboardingTestTags.ALLOW_BACKGROUND).assertTextEquals("Completed").assertHasNoClickAction()
         composeRule.onNodeWithTag(OnboardingTestTags.CONTINUE).assertIsEnabled().performClick()
         composeRule.runOnIdle { assertEquals(1, continueClicks) }
     }

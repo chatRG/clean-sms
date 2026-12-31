@@ -1,5 +1,7 @@
 package com.praveenpuglia.cleansms.ui.onboarding
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -17,35 +20,35 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.testTag
 import com.praveenpuglia.cleansms.R
+import com.praveenpuglia.cleansms.ui.adaptive.readableWidth
+import com.praveenpuglia.cleansms.ui.theme.Spacing
 
 data class OnboardingUiState(
     val isDefaultSmsApp: Boolean = false,
@@ -57,6 +60,11 @@ object OnboardingTestTags {
     const val ALLOW_BACKGROUND = "onboarding_allow_background"
     const val CONTINUE = "onboarding_continue"
 }
+
+private val StepBadgeSize = 32.dp
+
+/** Step descriptions line up with their titles, past the badge and the row gap. */
+private val StepTextStart = StepBadgeSize + Spacing.Md
 
 @Composable
 fun OnboardingScreen(
@@ -70,11 +78,12 @@ fun OnboardingScreen(
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .readableWidth(max = 600.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 32.dp),
+                    .padding(horizontal = Spacing.Xxl),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(Modifier.height(32.dp))
+                Spacer(Modifier.height(Spacing.Xxl))
                 val logoDescription = stringResource(R.string.onboarding_logo_description)
                 // The logo lands on a soft burst that spins into place: a friendly hello, once
                 val entrance = remember { Animatable(0f) }
@@ -113,65 +122,71 @@ fun OnboardingScreen(
                     )
                 }
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(Spacing.Xl))
                 Text(
                     text = stringResource(R.string.onboarding_title),
                     style = MaterialTheme.typography.headlineMediumEmphasized,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(Spacing.Lg))
                 Text(
                     text = stringResource(R.string.onboarding_description),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = Spacing.Lg),
                 )
-                Spacer(Modifier.height(32.dp))
+                Spacer(Modifier.height(Spacing.Xxl))
                 SetupStep(
                     number = 1,
                     title = stringResource(R.string.onboarding_default_title),
                     description = stringResource(R.string.onboarding_default_description),
                     completed = state.isDefaultSmsApp,
                 ) {
-                    Button(
-                        onClick = onSetDefault,
-                        enabled = !state.isDefaultSmsApp,
-                        shapes = ButtonDefaults.shapes(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag(OnboardingTestTags.SET_DEFAULT),
-                    ) {
-                        Text(stringResource(R.string.onboarding_set_default))
+                    if (state.isDefaultSmsApp) {
+                        CompletedStepAction(OnboardingTestTags.SET_DEFAULT)
+                    } else {
+                        OutlinedButton(
+                            onClick = onSetDefault,
+                            shapes = ButtonDefaults.shapes(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag(OnboardingTestTags.SET_DEFAULT),
+                        ) {
+                            Text(stringResource(R.string.onboarding_set_default))
+                        }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Spacing.Md))
                 SetupStep(
                     number = 2,
                     title = stringResource(R.string.onboarding_background_title),
                     description = stringResource(R.string.onboarding_background_description),
                     completed = state.isBatteryOptimizationIgnored,
                 ) {
-                    FilledTonalButton(
-                        onClick = onAllowBackground,
-                        enabled = !state.isBatteryOptimizationIgnored,
-                        shapes = ButtonDefaults.shapes(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag(OnboardingTestTags.ALLOW_BACKGROUND),
-                    ) {
-                        Text(stringResource(R.string.onboarding_allow))
+                    if (state.isBatteryOptimizationIgnored) {
+                        CompletedStepAction(OnboardingTestTags.ALLOW_BACKGROUND)
+                    } else {
+                        FilledTonalButton(
+                            onClick = onAllowBackground,
+                            shapes = ButtonDefaults.shapes(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag(OnboardingTestTags.ALLOW_BACKGROUND),
+                        ) {
+                            Text(stringResource(R.string.onboarding_allow))
+                        }
                     }
                 }
-                Spacer(Modifier.height(32.dp))
+                Spacer(Modifier.height(Spacing.Xxl))
                 Text(
                     text = stringResource(R.string.onboarding_privacy_note),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 24.dp),
+                    modifier = Modifier.padding(horizontal = Spacing.Xl),
                 )
-                Spacer(Modifier.height(32.dp))
+                Spacer(Modifier.height(Spacing.Xxl))
             }
 
             Button(
@@ -181,7 +196,7 @@ fun OnboardingScreen(
                 contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(Spacing.Lg)
                     .heightIn(ButtonDefaults.MediumContainerHeight)
                     .testTag(OnboardingTestTags.CONTINUE),
             ) {
@@ -209,18 +224,17 @@ private fun SetupStep(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(20.dp)) {
+        Column(Modifier.padding(Spacing.Page)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
             ) {
                 // The step number turns into a check stamped on a cookie shape once the step is done
                 val done by animateFloatAsState(if (completed) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "stepDone")
-                val completedDescription = stringResource(R.string.onboarding_completed)
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(StepBadgeSize)
                         .graphicsLayer { rotationZ = done * 360f / 9 } // a ninth of a turn lands the cookie on its own outline
                         .background(
                             if (completed) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
@@ -230,7 +244,7 @@ private fun SetupStep(
                     if (completed) {
                         Icon(
                             painterResource(R.drawable.ic_check),
-                            contentDescription = completedDescription,
+                            contentDescription = null,
                             tint = MaterialTheme.colorScheme.onTertiary,
                             modifier = Modifier.size(18.dp).graphicsLayer {
                                 rotationZ = -done * 360f / 9
@@ -256,10 +270,37 @@ private fun SetupStep(
                 text = description,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(start = 40.dp, top = 8.dp),
+                modifier = Modifier.padding(start = StepTextStart, top = Spacing.Sm),
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Spacing.Lg))
             action()
         }
+    }
+}
+
+/**
+ * A finished step stops asking: its action collapses to a quiet check and label, so the footer
+ * Continue stays the one filled call to action. The step keeps its test tag for instrumentation.
+ */
+@Composable
+private fun CompletedStepAction(tag: String, modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
+        modifier = modifier
+            .testTag(tag)
+            .semantics(mergeDescendants = true) {},
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_check),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.tertiary,
+            modifier = Modifier.size(Spacing.Lg),
+        )
+        Text(
+            text = stringResource(R.string.onboarding_completed),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

@@ -1,7 +1,6 @@
 package com.praveenpuglia.cleansms.ui.trash
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,24 +10,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,8 +55,12 @@ import com.praveenpuglia.cleansms.ui.EmptyState
 import com.praveenpuglia.cleansms.ui.SelectableRowSurface
 import com.praveenpuglia.cleansms.ui.SelectionHeader
 import com.praveenpuglia.cleansms.ui.SelectionToolbar
+import com.praveenpuglia.cleansms.ui.components.AppIconButton
+import com.praveenpuglia.cleansms.ui.components.ScreenHeader
 import com.praveenpuglia.cleansms.ui.inbox.InboxAvatar
+import com.praveenpuglia.cleansms.ui.rowClickable
 import com.praveenpuglia.cleansms.ui.thread.MessagePreview
+import com.praveenpuglia.cleansms.ui.theme.Spacing
 
 data class TrashItem(val entry: TrashEntry, val name: String, val photoUri: String?, val daysLeft: Int)
 
@@ -110,76 +112,90 @@ fun TrashScreen(
                         selectedIds = emptySet()
                         onDeleteForever(ids)
                     },
+                    shapes = ButtonDefaults.shapes(),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.testTag(TrashTestTags.DELETE_CONFIRM),
                 ) { Text(stringResource(R.string.trash_delete_forever)) }
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.dialog_delete_negative)) } },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(R.string.dialog_delete_negative))
+                }
+            },
         )
     }
     Surface(color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize().systemBarsPadding()) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = if (selecting) 12.dp else 4.dp, end = 12.dp, top = 12.dp, bottom = 12.dp).heightIn(min = 48.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SelectionHeader(
-                    selectionCount = selected.size,
-                    onExitSelection = { selectedIds = emptySet() },
-                    title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
-                                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.settings_back))
-                            }
-                            Text(stringResource(R.string.trash_title), style = MaterialTheme.typography.headlineMediumEmphasized, modifier = Modifier.padding(start = 8.dp))
-                        }
-                    },
-                    actions = {},
-                )
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            when {
-                items == null -> Unit // still loading
-                items.isEmpty() -> EmptyState(R.drawable.ic_delete, stringResource(R.string.trash_empty_title), stringResource(R.string.trash_empty_body, Trash.KEEP_DAYS))
-                else -> LazyColumn(contentPadding = PaddingValues(bottom = 88.dp), modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
-                    item(key = "note") {
-                        Text(
-                            stringResource(R.string.trash_note, Trash.KEEP_DAYS),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(12.dp),
+        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+            Column(Modifier.fillMaxSize()) {
+                if (selecting) {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Spacing.Md, vertical = Spacing.Md),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SelectionHeader(
+                            selectionCount = selected.size,
+                            onExitSelection = { selectedIds = emptySet() },
+                            title = {},
+                            actions = {},
                         )
                     }
-                    items(items, key = { it.entry.id }) { item ->
-                        val id = item.entry.id
-                        Box(Modifier.animateItem()) {
-                            TrashRow(item, id in selected, onClick = { if (selecting) toggle(id) else onOpen(item) }, onLongClick = { selectedIds = selected + id })
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                } else {
+                    ScreenHeader(title = stringResource(R.string.trash_title), onBack = onBack)
+                }
+                when {
+                    items == null -> Unit // still loading
+                    items.isEmpty() -> EmptyState(R.drawable.ic_delete, stringResource(R.string.trash_empty_title), stringResource(R.string.trash_empty_body, Trash.KEEP_DAYS))
+                    else -> LazyColumn(contentPadding = PaddingValues(bottom = 88.dp), modifier = Modifier.fillMaxSize().padding(horizontal = Spacing.Sm)) {
+                        item(key = "note") {
+                            Text(
+                                stringResource(R.string.trash_note, Trash.KEEP_DAYS),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(Spacing.Md),
+                            )
+                        }
+                        items(items, key = { it.entry.id }) { item ->
+                            val id = item.entry.id
+                            Box(
+                                Modifier.animateItem(
+                                    fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                                    placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                                    fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                )
+                            ) {
+                                TrashRow(item, id in selected, onClick = { if (selecting) toggle(id) else onOpen(item) }, onLongClick = { selectedIds = selected + id })
+                            }
                         }
                     }
                 }
             }
-        }
-        Box(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp)) {
-            SelectionToolbar(
-                visible = selecting,
-                allSelected = selected.size == all.size,
-                onSelectAll = { selectedIds = if (selected.size == all.size) emptySet() else all },
-                modifier = Modifier.align(Alignment.BottomCenter),
-            ) {
-                IconButton(
-                    onClick = {
-                        onRestore(selected)
-                        selectedIds = emptySet()
-                    },
-                    enabled = selecting,
-                    shapes = IconButtonDefaults.shapes(),
-                    modifier = Modifier.testTag(TrashTestTags.RESTORE),
-                ) { Icon(painterResource(R.drawable.ic_restore_from_trash), contentDescription = stringResource(R.string.trash_restore)) }
-                IconButton(
-                    onClick = { pendingDelete = selected },
-                    enabled = selecting,
-                    shapes = IconButtonDefaults.shapes(),
-                    modifier = Modifier.testTag(TrashTestTags.DELETE),
-                ) { Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.trash_delete_forever)) }
+            Box(Modifier.fillMaxSize().padding(Spacing.Lg)) {
+                SelectionToolbar(
+                    visible = selecting,
+                    allSelected = selected.size == all.size,
+                    onSelectAll = { selectedIds = if (selected.size == all.size) emptySet() else all },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                ) {
+                    AppIconButton(
+                        onClick = {
+                            onRestore(selected)
+                            selectedIds = emptySet()
+                        },
+                        icon = painterResource(R.drawable.ic_restore_from_trash),
+                        contentDescription = stringResource(R.string.trash_restore),
+                        modifier = Modifier.testTag(TrashTestTags.RESTORE),
+                        enabled = selecting,
+                    )
+                    AppIconButton(
+                        onClick = { pendingDelete = selected },
+                        icon = painterResource(R.drawable.ic_delete),
+                        contentDescription = stringResource(R.string.trash_delete_forever),
+                        modifier = Modifier.testTag(TrashTestTags.DELETE),
+                        enabled = selecting,
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
         }
     }
@@ -191,12 +207,12 @@ private fun TrashRow(item: TrashItem, selected: Boolean, onClick: () -> Unit, on
         Row(
             Modifier
                 .fillMaxWidth()
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .rowClickable(onClick = onClick, onLongClick = onLongClick)
                 .semantics { this.selected = selected }
-                .padding(12.dp)
+                .padding(Spacing.Md)
                 .testTag(TrashTestTags.entry(item.entry.id)),
         ) {
-            InboxAvatar(item.name, item.photoUri, item.entry.hasUnread, selected, spam = false, enabled = true, onClick = onClick, onLongClick = onLongClick)
+            InboxAvatar(item.name, item.photoUri, item.entry.hasUnread, selected, spam = false, enabled = true, onClick = null, onLongClick = null)
             Column(Modifier.weight(1f)) {
                 Text(item.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -207,13 +223,13 @@ private fun TrashRow(item: TrashItem, selected: Boolean, onClick: () -> Unit, on
                     overflow = TextOverflow.Ellipsis,
                 )
                 val daysLeft = pluralStringResource(R.plurals.trash_days_left, item.daysLeft, item.daysLeft)
-                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(top = Spacing.Xs), verticalAlignment = Alignment.CenterVertically) {
                     if (item.entry.isConversation) {
                         Icon(
                             painterResource(R.drawable.ic_forum),
                             contentDescription = stringResource(R.string.trash_conversation),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(end = 4.dp).size(16.dp),
+                            modifier = Modifier.padding(end = Spacing.Xs).size(16.dp),
                         )
                     }
                     Text(
@@ -240,9 +256,9 @@ private fun PreviewSheet(opened: OpenedTrash, onClose: () -> Unit, onRestore: ()
         val context = LocalContext.current
         val (background, foreground) = remember(name) { AvatarColorResolver.resolve(context, name) }
         Row(
-            Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+            Modifier.padding(start = Spacing.Xl, end = Spacing.Xl, bottom = Spacing.Sm),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
         ) {
             ContactAvatar(name, opened.item.photoUri, 48.dp, Color(background), Color(foreground))
             Text(name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -250,11 +266,20 @@ private fun PreviewSheet(opened: OpenedTrash, onClose: () -> Unit, onRestore: ()
         MessagePreview(
             opened.messages,
             opened.starredIds,
-            Modifier.weight(1f, fill = false).fillMaxWidth().padding(horizontal = 12.dp).testTag(TrashTestTags.PREVIEW),
+            Modifier.weight(1f, fill = false).fillMaxWidth().padding(horizontal = Spacing.Md).testTag(TrashTestTags.PREVIEW),
         )
-        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onDelete, modifier = Modifier.weight(1f).testTag(TrashTestTags.PREVIEW_DELETE)) { Text(stringResource(R.string.trash_delete_forever)) }
-            Button(onClick = onRestore, modifier = Modifier.weight(1f).testTag(TrashTestTags.PREVIEW_RESTORE)) { Text(stringResource(R.string.trash_restore)) }
+        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.Xl, vertical = Spacing.Lg), horizontalArrangement = Arrangement.spacedBy(Spacing.Md)) {
+            OutlinedButton(
+                onClick = onDelete,
+                shapes = ButtonDefaults.shapes(),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                modifier = Modifier.weight(1f).testTag(TrashTestTags.PREVIEW_DELETE),
+            ) { Text(stringResource(R.string.trash_delete_forever)) }
+            Button(
+                onClick = onRestore,
+                shapes = ButtonDefaults.shapes(),
+                modifier = Modifier.weight(1f).testTag(TrashTestTags.PREVIEW_RESTORE),
+            ) { Text(stringResource(R.string.trash_restore)) }
         }
     }
 }

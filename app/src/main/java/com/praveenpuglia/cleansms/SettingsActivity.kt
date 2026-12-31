@@ -1,43 +1,34 @@
 package com.praveenpuglia.cleansms
 
-import com.praveenpuglia.cleansms.ui.WithBackgroundAccessBanner
-import com.praveenpuglia.cleansms.ui.useSlideTransitions
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.Image
-import androidx.compose.ui.draw.clip
-import android.content.ClipboardManager
-import android.content.ClipData
-import androidx.compose.ui.semantics.collapse
-import androidx.compose.ui.semantics.expand
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.draw.rotate
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.animation.AnimatedVisibility
-import com.praveenpuglia.cleansms.ui.NewDot
-import androidx.compose.ui.platform.LocalContext
 import android.content.ActivityNotFoundException
-import androidx.core.net.toUri
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.activity.compose.setContent
-import com.praveenpuglia.cleansms.ui.settings.BackupSection
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -45,24 +36,25 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -70,25 +62,40 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringArrayResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily as ComposeFontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import com.praveenpuglia.cleansms.ui.ConnectedChoiceRow
+import com.praveenpuglia.cleansms.ui.NewDot
+import com.praveenpuglia.cleansms.ui.WithBackgroundAccessBanner
+import com.praveenpuglia.cleansms.ui.adaptive.readableWidth
+import com.praveenpuglia.cleansms.ui.components.AppIconButton
+import com.praveenpuglia.cleansms.ui.components.BulletList
+import com.praveenpuglia.cleansms.ui.components.ScreenHeader
+import com.praveenpuglia.cleansms.ui.rowClickable
+import com.praveenpuglia.cleansms.ui.settings.BackupSection
+import com.praveenpuglia.cleansms.ui.theme.CleanSmsTheme
 import com.praveenpuglia.cleansms.ui.theme.GoogleSansCode
 import com.praveenpuglia.cleansms.ui.theme.GoogleSansFlex
-import com.praveenpuglia.cleansms.ui.ConnectedChoiceRow
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.ui.unit.dp
-import com.praveenpuglia.cleansms.ui.theme.CleanSmsTheme
+import com.praveenpuglia.cleansms.ui.theme.Spacing
+import com.praveenpuglia.cleansms.ui.useSlideTransitions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -112,6 +119,7 @@ class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         FontThemeHelper.apply(this)
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         useSlideTransitions()
         WhatsNew.load(this)
         appliedFont = AppSettings.getFontFamily(this)
@@ -285,49 +293,90 @@ private fun SettingsScreen(
     onPrivacyClick: () -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.systemBarsPadding()) {
-            SettingsHeader(stringResource(section?.title ?: R.string.settings_title), onBack) {
-                when (section) {
-                    null -> WhatsNewButton(versionName)
-                    SettingsSection.BACKUP -> SettingInfo(stringResource(R.string.settings_backup), stringArrayResource(R.array.settings_backup_info).toList())
-                    else -> Unit
-                }
-            }
+        Column(
+            modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            ScreenHeader(
+                title = stringResource(section?.title ?: R.string.settings_title),
+                onBack = onBack,
+                actions = {
+                    when (section) {
+                        null -> WhatsNewButton(versionName)
+                        SettingsSection.BACKUP -> SettingInfo(stringResource(R.string.settings_backup), stringArrayResource(R.array.settings_backup_info).toList())
+                        else -> Unit
+                    }
+                },
+            )
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .readableWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = if (section == null) 0.dp else 16.dp, vertical = 8.dp),
+                    .padding(horizontal = Spacing.Page, vertical = Spacing.Sm),
             ) {
                 when (section) {
                     null -> {
-                        SettingsSection.entries.forEach { entry ->
-                            if (entry == SettingsSection.ABOUT) DonateRow()
-                            SettingsMenuRow(
-                                icon = entry.icon,
-                                title = stringResource(entry.title),
-                                summary = when (entry) {
-                                    SettingsSection.APPEARANCE -> stringResource(
-                                        if (showSenderLogos) R.string.settings_summary_logos_on else R.string.settings_summary_logos_off,
-                                        stringResource(themeOptions.first { it.mode == themeMode }.label),
-                                    )
-                                    SettingsSection.INBOX -> stringResource(R.string.settings_summary_opens_on, stringResource(defaultTab.labelResource()))
-                                    SettingsSection.NOTIFICATIONS -> stringResource(
-                                        if (promoNotificationsEnabled) R.string.settings_summary_promos_on else R.string.settings_summary_promos_off,
-                                    )
-                                    SettingsSection.EXPERIMENTAL -> stringResource(R.string.settings_summary_features, features.values.count { it }, features.size)
-                                    SettingsSection.BACKUP -> stringResource(R.string.settings_summary_backup)
-                                    SettingsSection.ABOUT -> stringResource(R.string.settings_summary_version, versionName)
-                                },
-                                modifier = Modifier.testTag(SettingsTestTags.section(entry)).clickable { onOpenSection(entry) },
-                            )
-                        }
-                        Column(Modifier.padding(horizontal = 16.dp)) { DebugSettings.Content() }
+                        val appearanceSummary = stringResource(
+                            if (showSenderLogos) R.string.settings_summary_appearance_on else R.string.settings_summary_appearance_off,
+                            stringResource(themeOptions.first { it.mode == themeMode }.label),
+                        )
+                        val notificationsSummary = stringResource(
+                            R.string.settings_summary_pair,
+                            stringResource(
+                                if (promoNotificationsEnabled) R.string.settings_summary_promotions_on
+                                else R.string.settings_summary_promotions_off,
+                            ),
+                            stringResource(
+                                if (deliveryReports) R.string.settings_summary_delivery_reports_on
+                                else R.string.settings_summary_delivery_reports_off,
+                            ),
+                        )
+                        SettingsLabel(stringResource(R.string.settings_group_app), topPadding = 0.dp)
+                        SettingsSectionMenuRow(
+                            entry = SettingsSection.APPEARANCE,
+                            summary = appearanceSummary,
+                            onClick = { onOpenSection(SettingsSection.APPEARANCE) },
+                        )
+                        SettingsLabel(stringResource(R.string.settings_group_messages), topPadding = Spacing.Xl)
+                        SettingsSectionMenuRow(
+                            entry = SettingsSection.INBOX,
+                            summary = stringResource(R.string.settings_summary_opens_on, stringResource(defaultTab.labelResource())),
+                            onClick = { onOpenSection(SettingsSection.INBOX) },
+                        )
+                        SettingsSectionMenuRow(
+                            entry = SettingsSection.NOTIFICATIONS,
+                            summary = notificationsSummary,
+                            onClick = { onOpenSection(SettingsSection.NOTIFICATIONS) },
+                        )
+                        SettingsSectionMenuRow(
+                            entry = SettingsSection.EXPERIMENTAL,
+                            summary = stringResource(
+                                if (features[ExperimentalFeature.HIGHLIGHTS] == true) R.string.settings_summary_highlights_on
+                                else R.string.settings_summary_highlights_off,
+                            ),
+                            onClick = { onOpenSection(SettingsSection.EXPERIMENTAL) },
+                        )
+                        SettingsLabel(stringResource(R.string.settings_group_data), topPadding = Spacing.Xl)
+                        SettingsSectionMenuRow(
+                            entry = SettingsSection.BACKUP,
+                            summary = stringResource(R.string.settings_summary_backup),
+                            onClick = { onOpenSection(SettingsSection.BACKUP) },
+                        )
+                        SettingsLabel(stringResource(R.string.settings_group_support), topPadding = Spacing.Xl)
+                        DonateRow()
+                        SettingsLabel(stringResource(R.string.settings_group_about), topPadding = Spacing.Xl)
+                        SettingsSectionMenuRow(
+                            entry = SettingsSection.ABOUT,
+                            summary = stringResource(R.string.settings_summary_version, versionName),
+                            onClick = { onOpenSection(SettingsSection.ABOUT) },
+                        )
+                        Column(Modifier.padding(top = Spacing.Xl)) { DebugSettings.Content() }
                     }
                     SettingsSection.APPEARANCE -> {
-                        SettingsLabel(stringResource(R.string.settings_theme_label), topPadding = 8.dp)
+                        SettingsLabel(stringResource(R.string.settings_theme_label), topPadding = Spacing.Sm)
                         ThemeSelector(themeMode, onThemeSelected)
-                        SettingsLabel(stringResource(R.string.settings_font_label), topPadding = 16.dp)
+                        SettingsLabel(stringResource(R.string.settings_font_label), topPadding = Spacing.Lg)
                         FontSelector(fontFamily, onFontSelected)
                         SettingsSwitchRow(
                             title = stringResource(R.string.settings_sender_logos_title),
@@ -381,15 +430,15 @@ private fun SettingsScreen(
                             onCheckedChange = { onFeatureChanged(feature, it) },
                         )
                     }
-                    SettingsSection.BACKUP -> Column(Modifier.padding(top = 8.dp)) { BackupSection() }
+                    SettingsSection.BACKUP -> Column(Modifier.padding(top = Spacing.Sm)) { BackupSection() }
                     SettingsSection.ABOUT -> {
-                        Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                        Column(modifier = Modifier.padding(vertical = Spacing.Sm)) {
                             Text(stringResource(R.string.settings_version), style = MaterialTheme.typography.titleMedium)
                             Text(
                                 text = versionName,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(top = 4.dp),
+                                modifier = Modifier.padding(top = Spacing.Xs),
                             )
                         }
                         SettingsDivider()
@@ -400,7 +449,7 @@ private fun SettingsScreen(
                             stringResource(R.string.settings_trademark_notice),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(top = 16.dp),
+                            modifier = Modifier.padding(top = Spacing.Lg),
                         )
                     }
                 }
@@ -414,8 +463,8 @@ private fun SettingsScreen(
 private fun SettingsMenuRow(@DrawableRes icon: Int, title: String, summary: String, modifier: Modifier) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.fillMaxWidth().then(modifier).heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Lg),
+        modifier = Modifier.fillMaxWidth().then(modifier).heightIn(min = 72.dp).padding(vertical = Spacing.Sm),
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f)) {
@@ -426,40 +475,30 @@ private fun SettingsMenuRow(@DrawableRes icon: Int, title: String, summary: Stri
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = Modifier.padding(top = Spacing.Xxs),
             )
         }
     }
 }
 
 @Composable
-private fun SettingsHeader(title: String, onBack: () -> Unit, action: @Composable () -> Unit) {
-    Surface {
-        Column {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 72.dp) // the same with and without an action
-                    .padding(start = 4.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
-            ) {
-                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_arrow_back),
-                        contentDescription = stringResource(R.string.settings_back),
-                    )
-                }
-                Text(
-                    text = title,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.headlineMediumEmphasized,
-                    modifier = Modifier.weight(1f).padding(start = 8.dp),
-                )
-                action()
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        }
-    }
+private fun SettingsSectionMenuRow(
+    entry: SettingsSection,
+    summary: String,
+    onClick: () -> Unit,
+) {
+    val title = stringResource(entry.title)
+    SettingsMenuRow(
+        icon = entry.icon,
+        title = title,
+        summary = summary,
+        modifier = Modifier
+            .testTag(SettingsTestTags.section(entry))
+            .rowClickable(
+                onClick = onClick,
+                onClickLabel = stringResource(R.string.settings_open_section, title),
+            ),
+    )
 }
 
 /** Every version's notes, newest first, one open at a time or more: the installed version starts open (or the newest). */
@@ -481,11 +520,11 @@ private fun Releases(currentVersion: String) {
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .clickable { if (expanded) open.remove(version) else open.add(version) }
+                    .rowClickable(onClick = { if (expanded) open.remove(version) else open.add(version) })
                     .semantics { if (expanded) collapse { open.remove(version) } else expand { open.add(version) } },
             ) {
                 Text(version, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -499,20 +538,12 @@ private fun Releases(currentVersion: String) {
                     modifier = Modifier.rotate(if (expanded) 180f else 0f),
                 )
             }
-            AnimatedVisibility(expanded) {
-                BulletList(release.drop(1), Modifier.padding(bottom = 16.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun BulletList(points: List<String>, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        points.forEach { point ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("•", modifier = Modifier.clearAndSetSemantics {}) // TalkBack reads the point, not "bullet"
-                Text(point)
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()),
+                exit = shrinkVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<IntSize>()),
+            ) {
+                BulletList(release.drop(1), Modifier.padding(bottom = Spacing.Lg))
             }
         }
     }
@@ -537,11 +568,10 @@ private fun DonateRow() {
         icon = R.drawable.ic_favorite,
         title = stringResource(R.string.settings_donate_title),
         summary = stringResource(R.string.settings_donate_subtitle, UPI_ID),
-        modifier = Modifier.combinedClickable(
-            onClickLabel = stringResource(R.string.settings_donate_action),
-            onLongClickLabel = stringResource(R.string.settings_donate_copy_action),
-            onLongClick = ::copyId,
+        modifier = Modifier.rowClickable(
             onClick = { showQr = true },
+            onClickLabel = stringResource(R.string.settings_donate_action),
+            onLongClick = ::copyId,
         ),
     )
     if (showQr) {
@@ -549,7 +579,7 @@ private fun DonateRow() {
             onDismissRequest = { showQr = false },
             title = { Text(stringResource(R.string.settings_donate_title)) },
             text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.Lg)) {
                     // Fixed black on white in both themes: scanners need the contrast
                     Image(
                         painterResource(R.drawable.upi_qr),
@@ -560,13 +590,18 @@ private fun DonateRow() {
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    copyId()
-                    showQr = false
-                }) { Text(stringResource(R.string.settings_donate_copy)) }
+                TextButton(
+                    onClick = {
+                        copyId()
+                        showQr = false
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(R.string.settings_donate_copy)) }
             },
             dismissButton = {
-                TextButton(onClick = { showQr = false }) { Text(stringResource(R.string.settings_donate_close)) }
+                TextButton(onClick = { showQr = false }, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(R.string.settings_donate_close))
+                }
             },
         )
     }
@@ -577,7 +612,7 @@ private fun DonateRow() {
 private fun WhatsNewButton(versionName: String) {
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
-    IconButton(onClick = {
+    AppIconButton(onClick = {
         open = true
         WhatsNew.markSeen(context)
     }) {
@@ -590,7 +625,11 @@ private fun WhatsNewButton(versionName: String) {
             onDismissRequest = { open = false },
             title = { Text(stringResource(R.string.whats_new)) },
             text = { Releases(currentVersion = versionName.substringBefore('-')) },
-            confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.ok)) } },
+            confirmButton = {
+                TextButton(onClick = { open = false }, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
         )
     }
 }
@@ -599,7 +638,7 @@ private fun WhatsNewButton(versionName: String) {
 @Composable
 private fun SettingInfo(title: String, points: List<String>, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
-    IconButton(onClick = { open = true }, modifier = modifier) {
+    AppIconButton(onClick = { open = true }, modifier = modifier) {
         Icon(
             painterResource(R.drawable.ic_help_filled),
             contentDescription = stringResource(R.string.settings_help, title),
@@ -612,7 +651,11 @@ private fun SettingInfo(title: String, points: List<String>, modifier: Modifier 
             onDismissRequest = { open = false },
             title = { Text(title) },
             text = { BulletList(points) },
-            confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.ok)) } },
+            confirmButton = {
+                TextButton(onClick = { open = false }, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
         )
     }
 }
@@ -622,7 +665,7 @@ private fun SettingsLabel(text: String, topPadding: androidx.compose.ui.unit.Dp)
     Text(
         text = text,
         style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(top = topPadding, bottom = 8.dp),
+        modifier = Modifier.padding(top = topPadding, bottom = Spacing.Sm),
     )
 }
 
@@ -652,18 +695,36 @@ private fun FontSelector(
     selectedFont: AppSettings.FontFamily,
     onSelected: (AppSettings.FontFamily) -> Unit,
 ) {
-    ConnectedChoiceRow(AppSettings.FontFamily.entries, selectedFont, onSelected) { font, _ ->
-        Text(
-            text = stringResource(R.string.settings_font_sample),
-            fontFamily = when (font) {
-                AppSettings.FontFamily.SANS_SERIF -> GoogleSansFlex
-                AppSettings.FontFamily.MONOSPACE -> GoogleSansCode
-                AppSettings.FontFamily.SYSTEM -> ComposeFontFamily.SansSerif
-            },
-            maxLines = 1,
-        )
+    val labels = AppSettings.FontFamily.entries.associateWith { stringResource(it.labelResource()) }
+    ConnectedChoiceRow(
+        options = AppSettings.FontFamily.entries,
+        selected = selectedFont,
+        onSelected = onSelected,
+        itemModifier = { font ->
+            Modifier.semantics { contentDescription = labels.getValue(font) }
+        },
+    ) { font, _ ->
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.Xxs),
+        ) {
+            Text(
+                text = stringResource(R.string.settings_font_sample),
+                fontFamily = when (font) {
+                    AppSettings.FontFamily.SANS_SERIF -> GoogleSansFlex
+                    AppSettings.FontFamily.MONOSPACE -> GoogleSansCode
+                    AppSettings.FontFamily.SYSTEM -> ComposeFontFamily.SansSerif
+                },
+                maxLines = 1,
+            )
+            Text(
+                text = labels.getValue(font),
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+            )
+        }
     }
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(Spacing.Sm))
 }
 
 @Composable
@@ -699,8 +760,11 @@ private fun OtpAutoDeleteRow(
         modifier = Modifier
             .fillMaxWidth()
             .testTag(SettingsTestTags.OTP_AUTO_DELETE)
-            .clickable(role = Role.Button) { editing = true }
-            .padding(vertical = 8.dp),
+            .rowClickable(
+                onClick = { editing = true },
+                onClickLabel = stringResource(R.string.settings_otp_auto_delete_change),
+            )
+            .padding(vertical = Spacing.Sm),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(stringResource(R.string.settings_otp_auto_delete_title), style = MaterialTheme.typography.titleMedium)
@@ -708,7 +772,7 @@ private fun OtpAutoDeleteRow(
                 text = stringResource(R.string.settings_otp_auto_delete_subtitle),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = Modifier.padding(top = Spacing.Xxs),
             )
         }
         Text(
@@ -716,7 +780,7 @@ private fun OtpAutoDeleteRow(
             else stringResource(R.string.settings_otp_auto_delete_never),
             color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(start = 16.dp),
+            modifier = Modifier.padding(start = Spacing.Lg),
         )
     }
     if (editing) {
@@ -754,28 +818,30 @@ private fun OtpAutoDeleteDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_otp_auto_delete_title)) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     stringResource(R.string.settings_otp_auto_delete_after, afterLabel),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                Slider(
-                    value = stop.toFloat(),
-                    onValueChange = { stop = it.roundToInt() },
-                    valueRange = 0f..OTP_KEEP_STOPS.lastIndex.toFloat(),
-                    steps = OTP_KEEP_STOPS.size - 2,
-                    modifier = Modifier.testTag(SettingsTestTags.OTP_AUTO_DELETE_SLIDER),
-                )
-                Row {
-                    Text(durationLabel(OTP_KEEP_STOPS.first()), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    Text(durationLabel(OTP_KEEP_STOPS.last()), style = MaterialTheme.typography.bodySmall)
+                Column(
+                    modifier = Modifier
+                        .padding(top = Spacing.Sm)
+                        .testTag(SettingsTestTags.OTP_AUTO_DELETE_SLIDER),
+                ) {
+                    OTP_KEEP_STOPS.forEachIndexed { index, option ->
+                        ScopeOption(
+                            selected = index == stop,
+                            title = durationLabel(option),
+                            onClick = { stop = index },
+                        )
+                    }
                 }
                 if (!isOn) {
                     Text(
                         stringResource(R.string.settings_otp_auto_delete_scope),
                         style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+                        modifier = Modifier.padding(top = Spacing.Lg, bottom = Spacing.Xs),
                     )
                     ScopeOption(
                         selected = !includeExisting,
@@ -796,7 +862,7 @@ private fun OtpAutoDeleteDialog(
                             deletedNowText(it, afterLabel, explainNone = false),
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(top = 16.dp),
+                            modifier = Modifier.padding(top = Spacing.Lg),
                         )
                     }
                 }
@@ -804,40 +870,57 @@ private fun OtpAutoDeleteDialog(
                     stringResource(R.string.settings_otp_auto_delete_subtitle),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 16.dp),
+                    modifier = Modifier.padding(top = Spacing.Lg),
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(after, includeExisting) }) {
+            TextButton(
+                onClick = { onSave(after, includeExisting) },
+                shapes = ButtonDefaults.shapes(),
+            ) {
                 Text(stringResource(if (isOn) R.string.settings_otp_auto_delete_save else R.string.settings_otp_auto_delete_confirm))
             }
         },
         dismissButton = {
             Row {
                 if (isOn) {
-                    TextButton(onClick = { onSave(Duration.ZERO, false) }) { Text(stringResource(R.string.settings_otp_auto_delete_turn_off)) }
+                    TextButton(
+                        onClick = { onSave(Duration.ZERO, false) },
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(R.string.settings_otp_auto_delete_turn_off)) }
                 }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_delete_negative)) }
+                TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(R.string.dialog_delete_negative))
+                }
             }
         },
     )
 }
 
 @Composable
-private fun ScopeOption(selected: Boolean, title: String, detail: String, onClick: () -> Unit, testTag: String = "") {
+private fun ScopeOption(
+    selected: Boolean,
+    title: String,
+    detail: String? = null,
+    onClick: () -> Unit,
+    testTag: String = "",
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .testTag(testTag)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(vertical = 4.dp),
+            .heightIn(min = 48.dp)
+            .padding(vertical = Spacing.Xs),
     ) {
         RadioButton(selected = selected, onClick = null)
-        Column(modifier = Modifier.padding(start = 12.dp)) {
+        Column(modifier = Modifier.padding(start = Spacing.Md)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            if (detail != null) {
+                Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }
@@ -872,7 +955,7 @@ private fun <T> SettingsDropdownRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(vertical = Spacing.Sm),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
@@ -881,7 +964,7 @@ private fun <T> SettingsDropdownRow(
                     text = subtitle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = Spacing.Xxs),
                 )
             }
         }
@@ -891,6 +974,7 @@ private fun <T> SettingsDropdownRow(
         ) {
             TextButton(
                 onClick = { expanded = true },
+                shapes = ButtonDefaults.shapes(),
                 modifier = Modifier
                     .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                     .testTag(testTag),
@@ -991,5 +1075,12 @@ private fun AppSettings.DefaultTab.labelResource(): Int = when (this) {
     AppSettings.DefaultTab.SERVICE -> R.string.category_service
     AppSettings.DefaultTab.PROMOTIONAL -> R.string.category_promotions
     AppSettings.DefaultTab.GOVERNMENT -> R.string.category_government
+}
+
+@StringRes
+private fun AppSettings.FontFamily.labelResource(): Int = when (this) {
+    AppSettings.FontFamily.SANS_SERIF -> R.string.settings_font_sans_serif
+    AppSettings.FontFamily.MONOSPACE -> R.string.settings_font_monospace
+    AppSettings.FontFamily.SYSTEM -> R.string.settings_font_system
 }
 

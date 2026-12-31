@@ -1,6 +1,6 @@
 <resources>
     <string name="new_message_title">New message</string>
-    <string name="new_message_body_hint">Type your message…</string>
+    <string name="new_message_body_hint">Message</string>
     <string name="new_message_to">To:</string>
     <string name="new_message_add_recipient">Add recipient</string>
     <string name="new_message_remove_recipient">Remove %1$s</string>
@@ -79,7 +79,7 @@
     <string name="settings_summary_features">%1$d of %2$d on</string>
     <string name="settings_summary_backup">Save or restore your messages</string>
     <string name="settings_summary_version">Version %1$s</string>
-    <string name="settings_default_tab">Default Tab</string>
+    <string name="settings_default_tab">Default tab</string>
     <string name="settings_otp_auto_delete_title">Delete OTPs automatically</string>
     <string name="settings_otp_auto_delete_subtitle">Starred OTPs are always kept</string>
     <string name="settings_otp_auto_delete_never">Never</string>
@@ -115,8 +115,8 @@
     <string name="settings_trademark_notice">All brand names, logos and trademarks shown in Clean SMS belong to their respective owners. They are used only to identify the sender of a message and do not imply any affiliation with or endorsement by those companies.</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version</string>
-    <string name="settings_terms">Terms &amp; Conditions</string>
-    <string name="settings_privacy">Privacy Policy</string>
+    <string name="settings_terms">Terms &amp; conditions</string>
+    <string name="settings_privacy">Privacy policy</string>
     <!-- Highlights (experimental) -->
     <string name="nav_messages">Messages</string>
     <string name="nav_highlights">Highlights</string>
@@ -484,12 +484,12 @@
     <string name="toast_messages_marked_read">Marked as read</string>
     <string name="toast_messages_mark_read_failed">Couldn\'t mark as read</string>
     <string name="onboarding_logo_description">Clean SMS logo</string>
-    <string name="onboarding_title">Welcome to Clean SMS</string>
-    <string name="onboarding_description">Let\'s set up Clean SMS to manage your messages seamlessly.</string>
-    <string name="onboarding_default_title">Set as Default SMS App</string>
+    <string name="onboarding_title">Set up Clean SMS</string>
+    <string name="onboarding_description">Make it your SMS app. Messages are read and kept on this phone only.</string>
+    <string name="onboarding_default_title">Set as default SMS app</string>
     <string name="onboarding_default_description">Required to send and receive messages</string>
-    <string name="onboarding_set_default">Set as Default</string>
-    <string name="onboarding_background_title">Allow Running in Background</string>
+    <string name="onboarding_set_default">Set as default</string>
+    <string name="onboarding_background_title">Allow running in background</string>
     <string name="onboarding_background_description">Recommended. Some phones hold back new messages while the app is closed.</string>
     <string name="background_banner">You might miss messages. Tap to let Clean SMS run in the background.</string>
     <string name="onboarding_allow">Allow</string>
@@ -505,7 +505,7 @@
     <string name="thread_delivered_status">Delivered</string>
     <string name="thread_not_delivered_status">Not delivered</string>
     <string name="thread_spam_warning">Spam warning</string>
-    <string name="thread_spam">SPAM</string>
+    <string name="thread_spam">Spam</string>
     <string name="thread_message_hint">Message</string>
     <string name="thread_report_spam">Report spam</string>
     <string name="thread_report_spam_expired">Only within 7 days of receiving it</string>
@@ -534,6 +534,10 @@
     <string name="toast_messages_sent">Messages sent</string>
     <string name="toast_sim_switched">Sending from SIM %1$d</string>
     <string name="toast_sim_switched_carrier">Sending from SIM %1$d (%2$s)</string>
+    <string name="date_today">Today</string>
+    <string name="date_yesterday">Yesterday</string>
+    <string name="snackbar_undo">Undo</string>
+    <string name="sim_badge">SIM %1$d</string>
     <string name="toast_messages_sent_via_sim">Messages sent via SIM %1$d</string>
     <string name="toast_message_send_failed_generic">Failed to send message</string>
     <string name="toast_message_send_failed">Failed to send: %1$s</string>

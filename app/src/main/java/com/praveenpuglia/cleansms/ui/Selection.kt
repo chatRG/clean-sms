@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialShapes
@@ -37,10 +36,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.praveenpuglia.cleansms.R
+import com.praveenpuglia.cleansms.ui.components.AppIconButton
+import com.praveenpuglia.cleansms.ui.theme.Spacing
 
 /**
  * A header row's content: [title] and [actions], which selecting swaps for "3 selected" and a close button.
@@ -78,8 +81,8 @@ fun RowScope.SelectionHeader(
         if (count > 0) {
             Text(
                 pluralStringResource(R.plurals.selection_count, count, count),
-                style = MaterialTheme.typography.headlineMediumEmphasized,
-                modifier = Modifier.padding(start = 8.dp),
+                style = MaterialTheme.typography.titleLargeEmphasized,
+                modifier = Modifier.padding(start = Spacing.Sm),
             )
         } else {
             title()
@@ -93,9 +96,11 @@ fun RowScope.SelectionHeader(
     ) { selecting ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (selecting) {
-                IconButton(onClick = onExitSelection, shapes = IconButtonDefaults.shapes()) {
-                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.main_exit_selection))
-                }
+                AppIconButton(
+                    onClick = onExitSelection,
+                    icon = painterResource(R.drawable.ic_close),
+                    contentDescription = stringResource(R.string.main_exit_selection),
+                )
             } else {
                 actions()
             }
@@ -121,7 +126,7 @@ fun SelectionToolbar(
         exit = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it * 2 } + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
         modifier = modifier,
     ) {
-        HorizontalFloatingToolbar(expanded = true, colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()) {
+        HorizontalFloatingToolbar(expanded = true, colors = FloatingToolbarDefaults.standardFloatingToolbarColors()) {
             // Once everything is selected the same button deselects: it fills in and swaps to the deselect icon
             IconToggleButton(checked = allSelected, onCheckedChange = { onSelectAll() }, shapes = IconButtonDefaults.toggleableShapes()) {
                 Crossfade(allSelected, animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(), label = "selectAll") { all ->
@@ -149,7 +154,12 @@ fun SelectableRowSurface(
         MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "rowSelection",
     )
-    Surface(modifier = modifier, color = color, shape = shape, content = content)
+    Surface(
+        modifier = modifier.semantics { this.selected = selected },
+        color = color,
+        shape = shape,
+        content = content,
+    )
 }
 
 /** The selected check. Spins and springs in with [progress] (overshooting a little), so selecting feels like a stamp. */

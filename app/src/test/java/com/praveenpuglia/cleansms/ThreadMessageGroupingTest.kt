@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
+import java.util.Locale
 
 class ThreadMessageGroupingTest {
     @Test
@@ -31,12 +32,38 @@ class ThreadMessageGroupingTest {
         val secondDay = date(2026, Calendar.AUGUST, 12)
         val messages = listOf(message(1, firstDay), message(2, firstDay + 60_000), message(3, secondDay))
 
-        val items = createMessageListItems(messages, now)
+        val items = createMessageListItems(messages, now, locale = Locale.US)
 
         assertEquals(5, items.size)
-        assertEquals("11th Aug, 2026", (items[0] as MessageListItem.DayIndicator).label)
+        assertEquals("11 Aug 2026", (items[0] as MessageListItem.DayIndicator).label)
         assertEquals(listOf(1L, 2L, 3L), items.filterIsInstance<MessageListItem.MessageItem>().map { it.message.id })
-        assertEquals("12th Aug, 2026", (items[3] as MessageListItem.DayIndicator).label)
+        assertEquals("12 Aug 2026", (items[3] as MessageListItem.DayIndicator).label)
+    }
+
+    @Test
+    fun threadSpanningYesterdayAndTodayShowsBothDayLabels() {
+        val now = date(2026, Calendar.AUGUST, 8)
+        val yesterday = date(2026, Calendar.AUGUST, 7)
+        val today = date(2026, Calendar.AUGUST, 8)
+        val messages = listOf(message(1, yesterday), message(2, today))
+
+        val items = createMessageListItems(messages, now, locale = Locale.US)
+
+        assertEquals(4, items.size)
+        assertEquals("Yesterday", (items[0] as MessageListItem.DayIndicator).label)
+        assertTrue(items[1] is MessageListItem.MessageItem)
+        assertEquals("Today", (items[2] as MessageListItem.DayIndicator).label)
+        assertTrue(items[3] is MessageListItem.MessageItem)
+    }
+
+    @Test
+    fun todayOnlyThreadHasNoDayLabel() {
+        val now = date(2026, Calendar.AUGUST, 8)
+        val today = date(2026, Calendar.AUGUST, 8)
+        val items = createMessageListItems(listOf(message(1, today), message(2, today + 60_000)), now, locale = Locale.US)
+
+        assertEquals(2, items.size)
+        assertTrue(items.all { it is MessageListItem.MessageItem })
     }
 
     @Test

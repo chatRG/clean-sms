@@ -189,7 +189,8 @@ class MessageMenuFlowTest {
             composeRule.onNodeWithTag(ThreadDetailTestTags.FORWARD).performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(NewMessageTestTags.BODY).fetchSemanticsNodes().isNotEmpty() }
             composeRule.onNodeWithTag(NewMessageTestTags.BODY).assertTextEquals(body)
-            composeRule.waitUntil(5_000) { runCatching { composeRule.onNodeWithTag(NewMessageTestTags.RECIPIENT_INPUT).assertIsFocused() }.isSuccess }
+            // Forwarded text is ready to edit; the body keeps focus instead of the recipient field
+            composeRule.waitUntil(5_000) { runCatching { composeRule.onNodeWithTag(NewMessageTestTags.BODY).assertIsFocused() }.isSuccess }
             composeRule.onNodeWithContentDescription(context.getString(R.string.settings_back)).performClick()
         }
     }

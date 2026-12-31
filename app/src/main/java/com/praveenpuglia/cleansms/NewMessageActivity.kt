@@ -1,7 +1,5 @@
 package com.praveenpuglia.cleansms
 
-import com.praveenpuglia.cleansms.ui.WithBackgroundAccessBanner
-import com.praveenpuglia.cleansms.ui.useSlideTransitions
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -9,31 +7,50 @@ import android.os.Bundle
 import android.provider.ContactsContract
 import android.telephony.PhoneNumberUtils
 import android.telephony.SubscriptionInfo
-import android.widget.Toast
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
+import com.praveenpuglia.cleansms.ui.WithBackgroundAccessBanner
 import com.praveenpuglia.cleansms.ui.newmessage.NewMessageScreen
 import com.praveenpuglia.cleansms.ui.newmessage.smsCounter
 import com.praveenpuglia.cleansms.ui.theme.CleanSmsTheme
+import com.praveenpuglia.cleansms.ui.theme.Spacing
+import com.praveenpuglia.cleansms.ui.useSlideTransitions
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class NewMessageActivity : AppCompatActivity() {
+    private val snackbarHostState = SnackbarHostState()
     private var allContacts: List<ContactSuggestion> = emptyList()
     private val selectedRecipients = mutableStateListOf<ContactSuggestion>()
     private var recipientQuery by mutableStateOf("")
     private var messageText by mutableStateOf("")
     private var availableSims by mutableStateOf<List<SubscriptionInfo>>(emptyList())
     private var selectedSimIndex by mutableIntStateOf(0)
+    private var sending = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         FontThemeHelper.apply(this)
         AppCompatDelegate.setDefaultNightMode(AppSettings.getThemeMode(this))
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         useSlideTransitions()
 
         loadContacts()
@@ -46,33 +63,43 @@ class NewMessageActivity : AppCompatActivity() {
             val suggestions = filterContacts(recipientQuery)
             CleanSmsTheme {
                 WithBackgroundAccessBanner {
-                    NewMessageScreen(
-                        recipients = selectedRecipients,
-                        recipientQuery = recipientQuery,
-                        message = messageText,
-                        suggestions = suggestions,
-                        counter = smsCounter(messageText),
-                        selectedSimNumber = availableSims.getOrNull(selectedSimIndex)?.simSlotIndex?.plus(1),
-                        showSimSelector = availableSims.size > 1,
-                        onBack = ::finish,
-                        onRecipientQueryChange = { recipientQuery = it },
-                        onRecipientSelected = ::onContactSelected,
-                        onRecipientRemoved = { selectedRecipients.remove(it) },
-                        onRemoveLastRecipient = {
-                            if (recipientQuery.isEmpty() && selectedRecipients.isNotEmpty()) {
-                                selectedRecipients.removeAt(selectedRecipients.lastIndex)
-                                true
-                            } else {
-                                false
-                            }
-                        },
-                        onMessageChange = { messageText = it },
-                        onSimToggle = {
-                            selectedSimIndex = (selectedSimIndex + 1) % availableSims.size
-                            availableSims.getOrNull(selectedSimIndex)?.let { SimSlots.announceSwitch(this, it) }
-                        },
-                        onSend = ::sendMessage,
-                    )
+                    Box(Modifier.fillMaxSize()) {
+                        NewMessageScreen(
+                            recipients = selectedRecipients,
+                            recipientQuery = recipientQuery,
+                            message = messageText,
+                            suggestions = suggestions,
+                            counter = smsCounter(messageText),
+                            selectedSimNumber = availableSims.getOrNull(selectedSimIndex)?.simSlotIndex?.plus(1),
+                            showSimSelector = availableSims.size > 1,
+                            onBack = ::finish,
+                            onRecipientQueryChange = { recipientQuery = it },
+                            onRecipientSelected = ::onContactSelected,
+                            onRecipientRemoved = { selectedRecipients.remove(it) },
+                            onRemoveLastRecipient = {
+                                if (recipientQuery.isEmpty() && selectedRecipients.isNotEmpty()) {
+                                    selectedRecipients.removeAt(selectedRecipients.lastIndex)
+                                    true
+                                } else {
+                                    false
+                                }
+                            },
+                            onMessageChange = { messageText = it },
+                            onSimToggle = {
+                                selectedSimIndex = (selectedSimIndex + 1) % availableSims.size
+                                availableSims.getOrNull(selectedSimIndex)?.let { SimSlots.announceSwitch(this@NewMessageActivity, it) }
+                            },
+                            onSend = ::sendMessage,
+                        )
+                        SnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .navigationBarsPadding()
+                                .imePadding()
+                                .padding(start = Spacing.Lg, end = Spacing.Lg, bottom = SNACKBAR_BOTTOM_CLEARANCE),
+                        )
+                    }
                 }
             }
         }
@@ -229,10 +256,11 @@ class NewMessageActivity : AppCompatActivity() {
     private fun sendMessage() {
         if (selectedRecipients.isEmpty()) return
         val body = messageText.trim()
-        if (body.isBlank()) return
+        if (body.isBlank() || sending) return
+        sending = true
 
-        // ponytail: synchronous on purpose — finish() follows immediately, and an async send could
-        // outlive a rotation and leave the text in place for an accidental duplicate send.
+        // ponytail: synchronous on purpose — the body goes to the SMS provider before anything else can
+        // happen, and an async send could outlive a rotation and leave the text in place for a duplicate send.
         try {
             val subscriptionId = availableSims.getOrNull(selectedSimIndex)?.subscriptionId
             selectedRecipients.forEach { recipient ->
@@ -245,13 +273,24 @@ class NewMessageActivity : AppCompatActivity() {
                 simNumber == null -> getString(if (single) R.string.toast_message_sent else R.string.toast_messages_sent)
                 else -> getString(if (single) R.string.toast_message_sent_via_sim else R.string.toast_messages_sent_via_sim, simNumber)
             }
-            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-            finish()
+            // Clearing the body keeps a second tap from sending again while the confirmation is up
+            messageText = ""
+            lifecycleScope.launch {
+                withTimeoutOrNull(SEND_CONFIRMATION_MILLIS) { snackbarHostState.showSnackbar(message) }
+                finish()
+            }
         } catch (_: SecurityException) {
-            Toast.makeText(this, R.string.toast_message_send_failed_generic, Toast.LENGTH_SHORT).show()
+            sending = false
+            showMessage(getString(R.string.toast_message_send_failed_generic))
         } catch (_: IllegalArgumentException) {
-            Toast.makeText(this, R.string.toast_message_send_failed_generic, Toast.LENGTH_SHORT).show()
+            sending = false
+            showMessage(getString(R.string.toast_message_send_failed_generic))
         }
+    }
+
+    /** Failures (and anything else worth saying) ride the in-app snackbar instead of a system toast. */
+    private fun showMessage(message: String) {
+        lifecycleScope.launch { snackbarHostState.showSnackbar(message) }
     }
 
     private fun normalizeNumber(number: String) = PhoneNumberUtils.normalizeNumber(number).filter(Char::isDigit)
@@ -271,5 +310,11 @@ class NewMessageActivity : AppCompatActivity() {
         private const val EXTRA_SMS_BODY = "sms_body"
         private const val STATE_RECIPIENT_QUERY = "recipient_query"
         private const val STATE_MESSAGE = "message"
+
+        /** How long "Message sent" stays up before the screen closes; about a short toast. */
+        private const val SEND_CONFIRMATION_MILLIS = 2_000L
+
+        /** Clears the composer bar (the field, its counter lip and padding) so the snackbar sits above it. */
+        private val SNACKBAR_BOTTOM_CLEARANCE = 96.dp
     }
 }

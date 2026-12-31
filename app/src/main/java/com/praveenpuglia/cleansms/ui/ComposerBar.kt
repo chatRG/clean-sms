@@ -5,8 +5,11 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,9 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
@@ -37,24 +38,26 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.praveenpuglia.cleansms.R
 import com.praveenpuglia.cleansms.ui.newmessage.SmsCounter
+import com.praveenpuglia.cleansms.ui.theme.Spacing
+import com.praveenpuglia.cleansms.ui.theme.tabular
 
 /**
  * The bottom composer: a pill-shaped field one tonal step off the page, with Send beside it. No bar
  * and no shadow; the shape and the tonal step separate it from the conversation.
  *
  * - [lip]: shown in a small tab on the pill's top edge (the SMS counter); null hides it, sliding.
+ *   The tab takes its own layout height while visible, so it never paints over the conversation.
  * - [simSlot]: when set, a SIM switch leads the pill, away from Send.
  * - [content]: the field itself (message text, or recipients).
  */
@@ -72,7 +75,7 @@ fun ComposerBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 8.dp),
+            .padding(start = Spacing.Sm, end = Spacing.Sm, top = Spacing.Xs, bottom = Spacing.Sm),
         verticalAlignment = Alignment.Bottom,
     ) {
         PillField(lip, Modifier.weight(1f)) {
@@ -87,7 +90,7 @@ fun ComposerBar(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = FIELD_MIN_HEIGHT)
-                    .padding(start = if (simSlot != null) 0.dp else 16.dp, end = 16.dp),
+                    .padding(start = if (simSlot != null) 0.dp else Spacing.Lg, end = Spacing.Lg),
                 verticalAlignment = Alignment.CenterVertically,
                 content = content,
             )
@@ -99,7 +102,7 @@ fun ComposerBar(
             enabled = sendEnabled,
             shapes = IconButtonDefaults.shapes(),
             modifier = Modifier
-                .padding(start = 8.dp)
+                .padding(start = Spacing.Sm)
                 .size(FIELD_MIN_HEIGHT)
                 .testTag(sendTestTag),
         ) {
@@ -125,27 +128,35 @@ private fun PillField(lip: (@Composable () -> Unit)?, modifier: Modifier, conten
     // Keep drawing the last lip while it animates out
     var shownLip by remember { mutableStateOf(lip) }
     if (lip != null) shownLip = lip
-    Box(modifier.drawBehind { drawPath(pillWithLip(size, lipSize, layoutDirection), color) }) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, content = content)
-            // The lip takes no layout space: it sits above the pill's top edge, over the conversation, so
-            // showing or hiding it only animates the tab; the field and the messages behind stay put.
+    val lipState = remember { MutableTransitionState(false) }
+    lipState.targetState = lip != null
+    // Once the exit has finished the tab is gone from layout: stop drawing it too, so it can't ghost
+    val drawnLip = if (lip != null || !lipState.isIdle) lipSize else IntSize.Zero
+    Box(modifier.drawBehind { drawPath(pillWithLip(size, drawnLip, layoutDirection), color) }) {
+        Column(Modifier.fillMaxWidth()) {
+            // The lip takes real layout space above the pill while visible, so the conversation is
+            // never painted over; it shrinks back to zero as it hides.
             AnimatedVisibility(
-                visible = lip != null,
-                enter = expandVertically(expandFrom = Alignment.Bottom) + fadeIn(),
-                exit = shrinkVertically(shrinkTowards = Alignment.Bottom) + fadeOut(),
+                visibleState = lipState,
+                enter = expandVertically(
+                    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                    expandFrom = Alignment.Bottom,
+                ) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = shrinkVertically(
+                    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                    shrinkTowards = Alignment.Bottom,
+                ) + fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
+                    .align(Alignment.End)
                     .padding(end = LIP_END_INSET)
-                    .layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints.copy(minHeight = 0))
-                        layout(placeable.width, 0) { placeable.place(0, -placeable.height) }
-                    }
                     .onSizeChanged { lipSize = it },
             ) {
-                Box(Modifier.height(LIP_HEIGHT).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.height(LIP_HEIGHT).padding(horizontal = Spacing.Md), contentAlignment = Alignment.Center) {
                     shownLip?.invoke()
                 }
+            }
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, content = content)
             }
         }
     }
@@ -157,20 +168,23 @@ private fun PillField(lip: (@Composable () -> Unit)?, modifier: Modifier, conten
  */
 @Composable
 fun SmsCounterLabel(counter: SmsCounter, counterTag: String, partsTag: String) {
-    val style = MaterialTheme.typography.labelMedium.merge(TextStyle(fontFeatureSettings = "tnum"))
+    val style = MaterialTheme.typography.labelMedium.tabular()
+    val color = if (counter.nearLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        modifier = Modifier.widthIn(min = 64.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+        modifier = Modifier
+            .heightIn(min = LIP_HEIGHT)
+            .widthIn(min = 64.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Sm, Alignment.End),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             counter.counterText,
             style = style,
-            color = if (counter.nearLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = color,
             modifier = Modifier.testTag(counterTag),
         )
         counter.partsText?.let {
-            Text(it, style = style, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.testTag(partsTag))
+            Text(it, style = style, color = color, modifier = Modifier.testTag(partsTag))
         }
     }
 }
@@ -184,37 +198,40 @@ private val LIP_FILLET = 8.dp
 private val LIP_END_INSET = FIELD_CORNER + LIP_FILLET
 
 /**
- * A rounded rectangle (a pill while it's one line tall) filling [size], with a tab of [lip]'s size
- * rising above its top edge (negative y), [LIP_END_INSET] from the end, flaring into the field with
- * concave fillets.
+ * A rounded rectangle (a pill while it's one line tall) filling the bottom of [size], with a tab of
+ * [lip]'s size rising above its top edge ([lip]'s height is the space reserved above the pill),
+ * [LIP_END_INSET] from the end, flaring into the field with concave fillets.
  */
 private fun DrawScope.pillWithLip(size: Size, lip: IntSize, layoutDirection: LayoutDirection): Path {
-    val radius = FIELD_CORNER.toPx().coerceAtMost(size.height / 2)
+    val lipHeight = if (lip.width > 0 && lip.height > 0) lip.height.toFloat() else 0f
+    val pillTop = lipHeight
+    val pillHeight = (size.height - lipHeight).coerceAtLeast(0f)
+    val radius = FIELD_CORNER.toPx().coerceAtMost(pillHeight / 2f)
     val path = Path().apply {
-        moveTo(radius, 0f)
-        if (lip.width > 0 && lip.height > 0) {
-            val top = -lip.height.toFloat()
+        moveTo(radius, pillTop)
+        if (lipHeight > 0f) {
+            val top = 0f
             val end = size.width - LIP_END_INSET.toPx()
             val start = end - lip.width
-            val r = LIP_CORNER.toPx().coerceAtMost(lip.height / 2f)
-            val f = LIP_FILLET.toPx().coerceAtMost(lip.height / 2f)
-            lineTo(start - f, 0f)
-            arcTo(Rect(start - 2 * f, -2 * f, start, 0f), 90f, -90f, false)
+            val r = LIP_CORNER.toPx().coerceAtMost(lipHeight / 2f)
+            val f = LIP_FILLET.toPx().coerceAtMost(lipHeight / 2f)
+            lineTo(start - f, pillTop)
+            arcTo(Rect(start - 2 * f, pillTop - 2 * f, start, pillTop), 90f, -90f, false)
             lineTo(start, top + r)
             arcTo(Rect(start, top, start + 2 * r, top + 2 * r), 180f, 90f, false)
             lineTo(end - r, top)
             arcTo(Rect(end - 2 * r, top, end, top + 2 * r), 270f, 90f, false)
-            lineTo(end, -f)
-            arcTo(Rect(end, -2 * f, end + 2 * f, 0f), 180f, -90f, false)
+            lineTo(end, pillTop - f)
+            arcTo(Rect(end, pillTop - 2 * f, end + 2 * f, pillTop), 180f, -90f, false)
         }
-        lineTo(size.width - radius, 0f)
-        arcTo(Rect(size.width - 2 * radius, 0f, size.width, 2 * radius), 270f, 90f, false)
+        lineTo(size.width - radius, pillTop)
+        arcTo(Rect(size.width - 2 * radius, pillTop, size.width, pillTop + 2 * radius), 270f, 90f, false)
         lineTo(size.width, size.height - radius)
         arcTo(Rect(size.width - 2 * radius, size.height - 2 * radius, size.width, size.height), 0f, 90f, false)
         lineTo(radius, size.height)
         arcTo(Rect(0f, size.height - 2 * radius, 2 * radius, size.height), 90f, 90f, false)
-        lineTo(0f, radius)
-        arcTo(Rect(0f, 0f, 2 * radius, 2 * radius), 180f, 90f, false)
+        lineTo(0f, pillTop + radius)
+        arcTo(Rect(0f, pillTop, 2 * radius, pillTop + 2 * radius), 180f, 90f, false)
         close()
     }
     // Laid out at the end edge; mirror for right-to-left

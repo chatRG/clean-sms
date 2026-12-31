@@ -1,41 +1,40 @@
 package com.praveenpuglia.cleansms.ui.newmessage
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -43,16 +42,23 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.praveenpuglia.cleansms.ContactSuggestion
 import com.praveenpuglia.cleansms.R
 import com.praveenpuglia.cleansms.ui.ContactAvatar
 import com.praveenpuglia.cleansms.ui.ComposerBar
 import com.praveenpuglia.cleansms.ui.SmsCounterLabel
+import com.praveenpuglia.cleansms.ui.adaptive.readableWidth
+import com.praveenpuglia.cleansms.ui.components.AppIconButton
+import com.praveenpuglia.cleansms.ui.components.ScreenHeader
+import com.praveenpuglia.cleansms.ui.rowClickable
+import com.praveenpuglia.cleansms.ui.theme.Spacing
+import kotlinx.coroutines.flow.collectLatest
 
 object NewMessageTestTags {
     const val BODY = "new_message_body"
@@ -113,180 +119,114 @@ fun NewMessageScreen(
     onSimToggle: () -> Unit,
     onSend: () -> Unit,
 ) {
-    val bodyFocus = androidx.compose.runtime.remember { FocusRequester() }
-    val recipientFocus = androidx.compose.runtime.remember { FocusRequester() }
+    val bodyFocus = remember { FocusRequester() }
+    val recipientFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
 
     LaunchedEffect(Unit) {
-        // A forwarded or shared message arrives with its text but nobody to send it to: start there
-        if (message.isNotEmpty() && recipients.isEmpty()) recipientFocus.requestFocus() else bodyFocus.requestFocus()
+        // A forwarded or shared message already has its text, so the next thing to look at is the body;
+        // a fresh new message starts at its recipient.
+        if (message.isNotEmpty()) bodyFocus.requestFocus() else recipientFocus.requestFocus()
         keyboard?.show()
     }
 
     Surface(color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-            Surface {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 4.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(R.string.settings_back),
-                        )
-                    }
-                    Text(
-                        text = stringResource(R.string.new_message_title),
-                        style = MaterialTheme.typography.headlineMediumEmphasized,
-                        modifier = Modifier.padding(start = 4.dp),
-                    )
-                }
-            }
-
-            Box(Modifier.weight(1f)) {
-                BasicTextField(
-                    value = message,
-                    onValueChange = onMessageChange,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onBackground),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .focusRequester(bodyFocus)
-                        .testTag(NewMessageTestTags.BODY),
-                    decorationBox = { input ->
-                        Box(Modifier.padding(16.dp)) {
-                            if (message.isEmpty()) {
-                                Text(
-                                    stringResource(R.string.new_message_body_hint),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            input()
-                        }
-                    },
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .imePadding(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            // One reading column on tablets: the header, the recipient row and the composer share its edges
+            Column(Modifier.fillMaxHeight().readableWidth()) {
+                ScreenHeader(
+                    title = stringResource(R.string.new_message_title),
+                    onBack = onBack,
                 )
 
-                if (suggestions.isNotEmpty()) {
-                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-                        LazyColumn {
-                            items(
-                                items = suggestions,
-                                key = { "${it.contactId}:${it.phoneNumber}:${it.isRawNumber}" },
-                            ) { contact ->
-                                ContactSuggestionRow(contact) { onRecipientSelected(contact) }
-                            }
-                        }
-                    }
-                }
-            }
-
-            ComposerBar(
-                lip = { SmsCounterLabel(counter, NewMessageTestTags.COUNTER, NewMessageTestTags.PARTS) },
-                simSlot = selectedSimNumber?.takeIf { showSimSelector },
-                onSimToggle = onSimToggle,
-                sendEnabled = message.isNotBlank() && recipients.isNotEmpty(),
-                onSend = onSend,
-                sendTestTag = NewMessageTestTags.SEND,
-            ) {
-                RecipientField(
+                RecipientRow(
                     recipients = recipients,
                     recipientQuery = recipientQuery,
                     recipientFocus = recipientFocus,
                     onRecipientQueryChange = onRecipientQueryChange,
-                    onRecipientRemoved = onRecipientRemoved,
                     onRemoveLastRecipient = onRemoveLastRecipient,
+                    onRecipientRemoved = onRecipientRemoved,
+                    onEditRecipients = {
+                        recipientFocus.requestFocus()
+                        keyboard?.show()
+                    },
                 )
+
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    if (recipientQuery.isNotBlank()) {
+                        if (suggestions.isEmpty()) {
+                            NoMatchesRow(recipientQuery)
+                        } else {
+                            LazyColumn(Modifier.fillMaxSize()) {
+                                items(
+                                    items = suggestions,
+                                    key = { "${it.contactId}:${it.phoneNumber}:${it.isRawNumber}" },
+                                ) { contact ->
+                                    ContactSuggestionRow(contact) {
+                                        onRecipientSelected(contact)
+                                        recipientFocus.requestFocus()
+                                        keyboard?.show()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                ComposerBar(
+                    lip = { SmsCounterLabel(counter, NewMessageTestTags.COUNTER, NewMessageTestTags.PARTS) },
+                    simSlot = selectedSimNumber?.takeIf { showSimSelector },
+                    onSimToggle = onSimToggle,
+                    sendEnabled = message.isNotBlank() && recipients.isNotEmpty(),
+                    onSend = onSend,
+                    sendTestTag = NewMessageTestTags.SEND,
+                ) {
+                    MessageField(
+                        message = message,
+                        onMessageChange = onMessageChange,
+                        focus = bodyFocus,
+                    )
+                }
             }
         }
     }
 }
 
-/** "To:", the recipient chips and the recipient input, inside the composer field. */
+/** The message body, inside the composer's pill. */
 @Composable
-private fun RowScope.RecipientField(
-    recipients: List<ContactSuggestion>,
-    recipientQuery: String,
-    recipientFocus: FocusRequester,
-    onRecipientQueryChange: (String) -> Unit,
-    onRecipientRemoved: (ContactSuggestion) -> Unit,
-    onRemoveLastRecipient: () -> Boolean,
+private fun RowScope.MessageField(
+    message: String,
+    onMessageChange: (String) -> Unit,
+    focus: FocusRequester,
 ) {
-    Text(
-        stringResource(R.string.new_message_to),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.bodyMedium,
-        maxLines = 1,
-        modifier = Modifier.padding(end = 4.dp),
-    )
-    val scroll = rememberScrollState()
-    // Show the newest chip: follow the row's end whenever its width changes. (Keying on the chip count
-    // read maxValue before the new chip was laid out and stopped short.)
-    LaunchedEffect(scroll) { snapshotFlow { scroll.maxValue }.collectLatest { scroll.animateScrollTo(it) } }
-    // Only the chips scroll; the input after them is always in view, however many recipients there are
-    Row(
-        modifier = Modifier
-            .weight(1f, fill = false)
-            .horizontalScroll(scroll)
-            .testTag(NewMessageTestTags.RECIPIENTS),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        recipients.forEach { recipient ->
-            InputChip(
-                selected = false,
-                onClick = { onRecipientRemoved(recipient) },
-                label = { Text(if (recipient.isRawNumber) recipient.phoneNumber else recipient.name) },
-                avatar = {
-                    ContactAvatar(
-                        label = recipient.name,
-                        photoUri = recipient.photoUri,
-                        size = 24.dp,
-                        background = MaterialTheme.colorScheme.primary,
-                        foreground = MaterialTheme.colorScheme.onPrimary,
-                    )
-                },
-                trailingIcon = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_close),
-                        contentDescription = stringResource(
-                            R.string.new_message_remove_recipient,
-                            if (recipient.isRawNumber) recipient.phoneNumber else recipient.name,
-                        ),
-                        modifier = Modifier.size(18.dp),
-                    )
-                },
-            )
-        }
-    }
+    val hint = stringResource(R.string.thread_message_hint)
     BasicTextField(
-        value = recipientQuery,
-        onValueChange = onRecipientQueryChange,
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+        value = message,
+        onValueChange = onMessageChange,
+        maxLines = 4,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = Modifier
-            .width(112.dp)
-            .height(40.dp)
-            .focusRequester(recipientFocus)
-            .onPreviewKeyEvent {
-                it.type == KeyEventType.KeyDown &&
-                    it.key == Key.Backspace &&
-                    onRemoveLastRecipient()
-            }
-            .testTag(NewMessageTestTags.RECIPIENT_INPUT),
+            .weight(1f)
+            .heightIn(min = 48.dp)
+            .padding(vertical = Spacing.Md)
+            .focusRequester(focus)
+            .semantics { contentDescription = hint }
+            .testTag(NewMessageTestTags.BODY),
         decorationBox = { input ->
             Box(contentAlignment = Alignment.CenterStart) {
-                if (recipientQuery.isEmpty()) {
+                if (message.isEmpty()) {
                     Text(
-                        stringResource(R.string.new_message_add_recipient),
+                        text = hint,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
                     )
                 }
                 input()
@@ -295,14 +235,165 @@ private fun RowScope.RecipientField(
     )
 }
 
+/** "To:", the recipient chips and the recipient input, directly under the header. */
 @Composable
-private fun ContactSuggestionRow(contact: ContactSuggestion, onClick: () -> Unit) {
+private fun RecipientRow(
+    recipients: List<ContactSuggestion>,
+    recipientQuery: String,
+    recipientFocus: FocusRequester,
+    onRecipientQueryChange: (String) -> Unit,
+    onRemoveLastRecipient: () -> Boolean,
+    onRecipientRemoved: (ContactSuggestion) -> Unit,
+    onEditRecipients: () -> Unit,
+) {
+    val addRecipientHint = stringResource(R.string.new_message_add_recipient)
+    val scroll = rememberScrollState()
+    // Show the newest chip and the input after it: follow the row's end whenever its width changes.
+    LaunchedEffect(scroll) { snapshotFlow { scroll.maxValue }.collectLatest { scroll.animateScrollTo(it) } }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(12.dp),
+            .padding(horizontal = Spacing.Page, vertical = Spacing.Xs)
+            .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.new_message_to),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            modifier = Modifier.padding(end = Spacing.Sm),
+        )
+        // Only the chips and the input scroll; the "To:" label stays put
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(scroll)
+                .testTag(NewMessageTestTags.RECIPIENTS),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            recipients.forEach { recipient ->
+                RecipientChip(
+                    recipient = recipient,
+                    onBodyClick = onEditRecipients,
+                    onRemove = { onRecipientRemoved(recipient) },
+                )
+            }
+            BasicTextField(
+                value = recipientQuery,
+                onValueChange = onRecipientQueryChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                modifier = Modifier
+                    .widthIn(min = 96.dp)
+                    .heightIn(min = 48.dp)
+                    .focusRequester(recipientFocus)
+                    .onPreviewKeyEvent {
+                        it.type == KeyEventType.KeyDown &&
+                            it.key == Key.Backspace &&
+                            onRemoveLastRecipient()
+                    }
+                    .semantics { contentDescription = addRecipientHint }
+                    .testTag(NewMessageTestTags.RECIPIENT_INPUT),
+                decorationBox = { input ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (recipientQuery.isEmpty()) {
+                            Text(
+                                addRecipientHint,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                            )
+                        }
+                        input()
+                    }
+                },
+            )
+        }
+    }
+}
+
+/**
+ * A recipient chip. Its body only returns the caret to the recipient field so typing can go on;
+ * the recipient leaves through the trailing ×, which is its own accessible target.
+ */
+@Composable
+private fun RecipientChip(
+    recipient: ContactSuggestion,
+    onBodyClick: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val label = if (recipient.isRawNumber) recipient.phoneNumber else recipient.name
+    Surface(
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .rowClickable(
+                        onClick = onBodyClick,
+                        onClickLabel = stringResource(R.string.new_message_add_recipient),
+                    )
+                    .padding(start = Spacing.Sm, end = Spacing.Xs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
+            ) {
+                ContactAvatar(
+                    label = recipient.name,
+                    photoUri = recipient.photoUri,
+                    size = 24.dp,
+                    background = MaterialTheme.colorScheme.primary,
+                    foreground = MaterialTheme.colorScheme.onPrimary,
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            AppIconButton(onClick = onRemove) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_close),
+                    contentDescription = stringResource(R.string.new_message_remove_recipient, label),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoMatchesRow(query: String) {
+    Text(
+        text = stringResource(R.string.new_message_no_matches, query),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.Page, vertical = Spacing.Lg),
+    )
+}
+
+@Composable
+private fun ContactSuggestionRow(contact: ContactSuggestion, onClick: () -> Unit) {
+    val label = if (contact.isRawNumber) contact.phoneNumber else contact.name
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .rowClickable(
+                onClick = onClick,
+                onClickLabel = stringResource(R.string.new_message_select_recipient, label),
+            )
+            .padding(horizontal = Spacing.Page, vertical = Spacing.Md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
     ) {
         ContactAvatar(
             label = contact.name,
@@ -311,7 +402,6 @@ private fun ContactSuggestionRow(contact: ContactSuggestion, onClick: () -> Unit
             background = MaterialTheme.colorScheme.primary,
             foreground = MaterialTheme.colorScheme.onPrimary,
         )
-        Spacer(Modifier.width(12.dp))
         Column {
             Text(
                 text = if (contact.isRawNumber) {

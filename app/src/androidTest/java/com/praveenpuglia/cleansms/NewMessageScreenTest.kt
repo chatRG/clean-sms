@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -64,8 +65,40 @@ class NewMessageScreenTest {
 
         composeRule.onNodeWithContentDescription("Send using SIM 1").performClick()
         composeRule.onNodeWithContentDescription("Send using SIM 2").assertExists()
+        // The chip body only hands the caret back to the recipient field; the recipient goes via its ×
+        composeRule.onNodeWithText("9988776655").performClick()
+        composeRule.onNodeWithTag(NewMessageTestTags.RECIPIENT_INPUT).assertIsFocused()
         composeRule.onNodeWithContentDescription("Remove 9988776655").performClick()
         composeRule.onNodeWithTag(NewMessageTestTags.SEND).assertIsNotEnabled()
         composeRule.onNodeWithTag(NewMessageTestTags.COUNTER).assertTextContains("5 / 160")
+    }
+
+    @Test
+    fun recipientQueryWithNoMatchSaysSo() {
+        var query by mutableStateOf("")
+        composeRule.setContent {
+            CleanSmsTheme {
+                NewMessageScreen(
+                    recipients = emptyList(),
+                    recipientQuery = query,
+                    message = "",
+                    suggestions = emptyList(),
+                    counter = smsCounter(""),
+                    selectedSimNumber = null,
+                    showSimSelector = false,
+                    onBack = {},
+                    onRecipientQueryChange = { query = it },
+                    onRecipientSelected = {},
+                    onRecipientRemoved = {},
+                    onRemoveLastRecipient = { false },
+                    onMessageChange = {},
+                    onSimToggle = {},
+                    onSend = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(NewMessageTestTags.RECIPIENT_INPUT).performTextReplacement("zzz")
+        composeRule.onNodeWithText("No matches for “zzz”").assertExists()
     }
 }

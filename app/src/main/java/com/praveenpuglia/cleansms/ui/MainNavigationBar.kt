@@ -1,41 +1,100 @@
 package com.praveenpuglia.cleansms.ui
 
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.praveenpuglia.cleansms.R
 
-enum class MainTab { MESSAGES, HIGHLIGHTS }
+enum class MainTab { MESSAGES, HIGHLIGHTS, STATS }
 
 @Composable
-fun MainNavigationBar(selected: MainTab, onSelect: (MainTab) -> Unit) {
+fun MainNavigationBar(
+    selected: MainTab,
+    onSelect: (MainTab) -> Unit,
+    highlightsEnabled: Boolean = true,
+) {
     ShortNavigationBar {
         ShortNavigationBarItem(
             selected = selected == MainTab.MESSAGES,
             onClick = { onSelect(MainTab.MESSAGES) },
-            icon = {
-                Icon(painterResource(if (selected == MainTab.MESSAGES) R.drawable.ic_chat_filled else R.drawable.ic_chat), contentDescription = null)
-            },
+            icon = { MessagesIcon(selected) },
             label = { Text(stringResource(R.string.nav_messages)) },
         )
+        if (highlightsEnabled) {
+            ShortNavigationBarItem(
+                selected = selected == MainTab.HIGHLIGHTS,
+                onClick = { onSelect(MainTab.HIGHLIGHTS) },
+                icon = { HighlightsIcon(selected) },
+                label = { Text(stringResource(R.string.nav_highlights)) },
+            )
+        }
         ShortNavigationBarItem(
-            selected = selected == MainTab.HIGHLIGHTS,
-            onClick = { onSelect(MainTab.HIGHLIGHTS) },
-            icon = {
-                BadgedBox(badge = { Badge { Text(stringResource(R.string.highlights_experimental)) } }) {
-                    Icon(
-                        painterResource(if (selected == MainTab.HIGHLIGHTS) R.drawable.ic_lightbulb_filled else R.drawable.ic_lightbulb),
-                        contentDescription = null,
-                    )
-                }
-            },
-            label = { Text(stringResource(R.string.nav_highlights)) },
+            selected = selected == MainTab.STATS,
+            onClick = { onSelect(MainTab.STATS) },
+            icon = { StatsIcon() },
+            label = { Text(stringResource(R.string.nav_stats)) },
         )
     }
+}
+
+@Composable
+fun MainNavigationRail(
+    selected: MainTab,
+    onSelect: (MainTab) -> Unit,
+    highlightsEnabled: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    NavigationRail(modifier = modifier) {
+        NavigationRailItem(
+            selected = selected == MainTab.MESSAGES,
+            onClick = { onSelect(MainTab.MESSAGES) },
+            icon = { MessagesIcon(selected) },
+            label = { Text(stringResource(R.string.nav_messages)) },
+        )
+        if (highlightsEnabled) {
+            NavigationRailItem(
+                selected = selected == MainTab.HIGHLIGHTS,
+                onClick = { onSelect(MainTab.HIGHLIGHTS) },
+                icon = { HighlightsIcon(selected) },
+                label = { Text(stringResource(R.string.nav_highlights)) },
+            )
+        }
+        NavigationRailItem(
+            selected = selected == MainTab.STATS,
+            onClick = { onSelect(MainTab.STATS) },
+            icon = { StatsIcon() },
+            label = { Text(stringResource(R.string.nav_stats)) },
+        )
+    }
+}
+
+@Composable
+private fun MessagesIcon(selected: MainTab) {
+    Icon(
+        painterResource(if (selected == MainTab.MESSAGES) R.drawable.ic_chat_filled else R.drawable.ic_chat),
+        contentDescription = null,
+    )
+}
+
+@Composable
+private fun HighlightsIcon(selected: MainTab) {
+    Icon(
+        painterResource(if (selected == MainTab.HIGHLIGHTS) R.drawable.ic_lightbulb_filled else R.drawable.ic_lightbulb),
+        contentDescription = null,
+    )
+}
+
+@Composable
+private fun StatsIcon() {
+    Icon(
+        painterResource(R.drawable.ic_bar_chart),
+        contentDescription = null,
+    )
 }

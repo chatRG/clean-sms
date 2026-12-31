@@ -167,14 +167,21 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                     copyIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
-                val remoteViews = RemoteViews(context.packageName, R.layout.notification_otp).apply {
+                val remoteViewsSmall = RemoteViews(context.packageName, R.layout.notification_otp).apply {
                     setTextViewText(R.id.notification_otp_text, otpCode)
                     setTextViewText(R.id.notification_sender_text, title)
                     setOnClickPendingIntent(R.id.notification_copy_button, copyPendingIntent)
                     setImageViewResource(R.id.notification_copy_button, R.drawable.ic_copy)
                 }
-                builder.setCustomContentView(remoteViews)
-                    .setCustomBigContentView(remoteViews)
+                val remoteViewsBig = RemoteViews(context.packageName, R.layout.notification_otp_big).apply {
+                    setTextViewText(R.id.notification_otp_text, otpCode)
+                    setTextViewText(R.id.notification_sender_text, title)
+                    setTextViewText(R.id.notification_body_text, body)
+                    setOnClickPendingIntent(R.id.notification_copy_button, copyPendingIntent)
+                    setImageViewResource(R.id.notification_copy_button, R.drawable.ic_copy)
+                }
+                builder.setCustomContentView(remoteViewsSmall)
+                    .setCustomBigContentView(remoteViewsBig)
                     .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             }
             val markReadIntent = Intent(context, MarkReadReceiver::class.java)
@@ -206,8 +213,12 @@ class SmsDeliverReceiver : BroadcastReceiver() {
             if (nm.getNotificationChannel(CHANNEL_OTP) == null) {
                 // HIGH importance for heads-up display
                 nm.createNotificationChannel(
-                    NotificationChannel(CHANNEL_OTP, "OTP Messages", NotificationManager.IMPORTANCE_HIGH).apply {
-                        description = "High-priority notifications for OTP codes"
+                    NotificationChannel(
+                        CHANNEL_OTP,
+                        context.getString(R.string.notification_channel_otp_name),
+                        NotificationManager.IMPORTANCE_HIGH,
+                    ).apply {
+                        description = context.getString(R.string.notification_channel_otp_description)
                         enableVibration(true)
                         setShowBadge(true)
                     },
@@ -215,8 +226,12 @@ class SmsDeliverReceiver : BroadcastReceiver() {
             }
             if (nm.getNotificationChannel(CHANNEL_SMS) == null) {
                 nm.createNotificationChannel(
-                    NotificationChannel(CHANNEL_SMS, "Incoming SMS", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                        description = "Notifications for received SMS messages"
+                    NotificationChannel(
+                        CHANNEL_SMS,
+                        context.getString(R.string.notification_channel_sms_name),
+                        NotificationManager.IMPORTANCE_DEFAULT,
+                    ).apply {
+                        description = context.getString(R.string.notification_channel_sms_description)
                     },
                 )
             }

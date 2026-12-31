@@ -14,9 +14,10 @@ import android.database.ContentObserver
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
-import android.widget.Toast
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -27,23 +28,38 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import android.provider.ContactsContract
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.dp
 import com.praveenpuglia.cleansms.highlights.AmountPrivacy
 import com.praveenpuglia.cleansms.highlights.HighlightsViewModel
 import com.praveenpuglia.cleansms.ui.MainNavigationBar
+import com.praveenpuglia.cleansms.ui.MainNavigationRail
 import com.praveenpuglia.cleansms.ui.MainTab
 import com.praveenpuglia.cleansms.ui.WithBackgroundAccessBanner
+import com.praveenpuglia.cleansms.ui.adaptive.WindowWidth
+import com.praveenpuglia.cleansms.ui.adaptive.rememberWindowWidth
 import com.praveenpuglia.cleansms.ui.highlights.HighlightsScreen
 import com.praveenpuglia.cleansms.ui.inbox.InboxScreen
 import com.praveenpuglia.cleansms.ui.onboarding.OnboardingScreen
 import com.praveenpuglia.cleansms.ui.onboarding.OnboardingUiState
+import com.praveenpuglia.cleansms.ui.stats.StatsMessageRecord
+import com.praveenpuglia.cleansms.ui.stats.StatsScreen
 import com.praveenpuglia.cleansms.ui.theme.CleanSmsTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -53,10 +69,17 @@ class MainActivity : AppCompatActivity() {
     private val observerHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val inbox: InboxViewModel by viewModels()
     private val highlights: HighlightsViewModel by viewModels()
+    private val snackbarHostState = SnackbarHostState()
     private var mainTab by mutableStateOf(MainTab.MESSAGES)
+    private var statsRecords by mutableStateOf<List<StatsMessageRecord>?>(null)
+    private var statsLoadFailed by mutableStateOf(false)
     private val reloadFromObserver = Runnable {
         inbox.reload()
-        if (mainTab == MainTab.HIGHLIGHTS) highlights.reload()
+        when (mainTab) {
+            MainTab.HIGHLIGHTS -> highlights.reload()
+            MainTab.STATS -> loadStats()
+            MainTab.MESSAGES -> Unit
+        }
     }
     // Reload while visible when SMS change (incoming, other apps, our own writes); debounced.
     private val smsObserver = object : ContentObserver(observerHandler) {
@@ -94,6 +117,7 @@ class MainActivity : AppCompatActivity() {
         FontThemeHelper.apply(this)
         AppCompatDelegate.setDefaultNightMode(AppSettings.getThemeMode(this))
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
 
         lastAppliedAllTabEnabled = AppSettings.getAllTabEnabled(this)
         lastAppliedFontFamily = AppSettings.getFontFamily(this)
@@ -147,10 +171,16 @@ class MainActivity : AppCompatActivity() {
             return
         }
         highlightsEnabled = AppSettings.isFeatureEnabled(this, ExperimentalFeature.HIGHLIGHTS)
-        if (!highlightsEnabled) mainTab = MainTab.MESSAGES
+        if (!highlightsEnabled && mainTab == MainTab.HIGHLIGHTS) mainTab = MainTab.MESSAGES
         if (hasReadPermission()) {
             inbox.reload()
-            if (mainTab == MainTab.HIGHLIGHTS) highlights.reload()
+            when (mainTab) {
+                MainTab.HIGHLIGHTS -> highlights.reload()
+                MainTab.STATS -> loadStats()
+                MainTab.MESSAGES -> Unit
+            }
+        } else if (mainTab == MainTab.STATS) {
+            loadStats()
         }
         promoMuted = !AppSettings.getPromoNotificationsEnabled(this)
         showTabReorderHint = !AppSettings.getTabReorderHintSeen(this)
@@ -221,28 +251,88 @@ class MainActivity : AppCompatActivity() {
 
     @Composable
     private fun MainContent() {
+        val windowWidth = rememberWindowWidth()
+        val inboxMessage = inbox.message
+        val undoLabel = stringResource(R.string.snackbar_undo)
+        LaunchedEffect(inboxMessage?.id) {
+            val m = inboxMessage ?: return@LaunchedEffect
+            val undoIds = m.undoEntryIds
+            val result = snackbarHostState.showSnackbar(
+                message = m.text,
+                actionLabel = undoIds?.takeIf { it.isNotEmpty() }?.let { undoLabel },
+            )
+            if (result == SnackbarResult.ActionPerformed && !undoIds.isNullOrEmpty()) {
+                inbox.undoDelete(undoIds)
+            }
+            inbox.consumeMessage(m.id)
+        }
+        val showNavigation = !inbox.searchMode && !inbox.selectionMode
         Scaffold(
             // Lets the baseline profile generator (UiAutomator) find composables by their test tags
             modifier = Modifier.semantics { testTagsAsResourceId = true },
             contentWindowInsets = WindowInsets(0),
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
-                // With Highlights off there's only one place to be, so no bar
-                if (highlightsEnabled && !inbox.searchMode && !inbox.selectionMode) MainNavigationBar(mainTab, ::selectTab)
-            },
-        ) { padding ->
-            // The bar's height is consumed here, so the screens' systemBarsPadding doesn't add it again
-            Box(Modifier.padding(padding).consumeWindowInsets(padding)) {
-                when (mainTab) {
-                    MainTab.MESSAGES -> Inbox()
-                    MainTab.HIGHLIGHTS -> HighlightsScreen(
-                        entries = highlights.entries,
-                        loadFailed = highlights.loadFailed,
-                        onOpenMoney = { startActivity(Intent(this@MainActivity, MoneyActivity::class.java)) },
-                        onOpenEntry = { highlights.openSource(it, ::startActivity) },
-                        onOpenSettings = { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) },
+                if (windowWidth == WindowWidth.COMPACT && showNavigation) {
+                    MainNavigationBar(
+                        selected = mainTab,
+                        onSelect = ::selectTab,
+                        highlightsEnabled = highlightsEnabled,
                     )
                 }
+            },
+        ) { padding ->
+            // The bar's height is consumed here, so the screens' insets padding doesn't add it again
+            if (windowWidth == WindowWidth.COMPACT) {
+                Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+                    TabContent(windowWidth)
+                }
+            } else {
+                Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+                    if (showNavigation) {
+                        MainNavigationRail(
+                            selected = mainTab,
+                            onSelect = ::selectTab,
+                            highlightsEnabled = highlightsEnabled,
+                        )
+                    }
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                        TabContent(windowWidth)
+                    }
+                }
             }
+        }
+    }
+
+    @Composable
+    private fun TabContent(windowWidth: WindowWidth) {
+        if (windowWidth == WindowWidth.COMPACT) {
+            TabBody()
+        } else {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.fillMaxHeight().widthIn(max = 720.dp)) {
+                    TabBody()
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun TabBody() {
+        when (mainTab) {
+            MainTab.MESSAGES -> Inbox()
+            MainTab.HIGHLIGHTS -> HighlightsScreen(
+                entries = highlights.entries,
+                loadFailed = highlights.loadFailed,
+                onOpenMoney = { startActivity(Intent(this@MainActivity, MoneyActivity::class.java)) },
+                onOpenEntry = { highlights.openSource(it, ::startActivity) },
+                onOpenSettings = { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) },
+            )
+            MainTab.STATS -> StatsScreen(
+                records = statsRecords,
+                loadFailed = statsLoadFailed,
+                onBack = null,
+            )
         }
     }
 
@@ -312,8 +402,45 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun selectTab(tab: MainTab) {
+        if (tab == mainTab) {
+            when (tab) {
+                MainTab.MESSAGES -> inbox.selectPage(inbox.selectedPageIndex)
+                MainTab.HIGHLIGHTS -> if (hasReadPermission()) highlights.reload()
+                MainTab.STATS -> loadStats()
+            }
+            return
+        }
         mainTab = tab
-        if (tab == MainTab.HIGHLIGHTS && hasReadPermission()) highlights.reload()
+        when (tab) {
+            MainTab.HIGHLIGHTS -> if (hasReadPermission()) highlights.reload()
+            MainTab.STATS -> loadStats()
+            MainTab.MESSAGES -> Unit
+        }
+    }
+
+    private fun loadStats() {
+        if (!hasReadPermission()) {
+            statsLoadFailed = true
+            return
+        }
+        statsLoadFailed = false
+        lifecycleScope.launch {
+            try {
+                statsRecords = withContext(Dispatchers.IO) { queryStatsRecords(this@MainActivity) }
+            } catch (error: SecurityException) {
+                Log.w("MainActivity", "SMS permission was revoked while loading stats")
+                statsLoadFailed = true
+            } catch (error: RuntimeException) {
+                Log.w("MainActivity", "Unable to load SMS stats", error)
+                statsLoadFailed = true
+            }
+        }
+    }
+
+    private fun showMessage(text: String) {
+        lifecycleScope.launch {
+            snackbarHostState.showSnackbar(text)
+        }
     }
 
     private fun showThreadsUi() {
@@ -393,7 +520,7 @@ class MainActivity : AppCompatActivity() {
         try {
             startActivity(intent)
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, getString(R.string.toast_contact_not_found), Toast.LENGTH_SHORT).show()
+            showMessage(getString(R.string.toast_contact_not_found))
         }
     }
 
@@ -456,7 +583,7 @@ class MainActivity : AppCompatActivity() {
             if (resolvedUri != null) {
                 launchContactIntent(resolvedUri)
             } else {
-                Toast.makeText(this@MainActivity, getString(R.string.toast_contact_not_found), Toast.LENGTH_SHORT).show()
+                showMessage(getString(R.string.toast_contact_not_found))
             }
         }
     }
@@ -467,7 +594,7 @@ class MainActivity : AppCompatActivity() {
             startActivity(intent)
         } catch (e: ActivityNotFoundException) {
             Log.w("MainActivity", "Failed to open contact: ${e.javaClass.simpleName}")
-            Toast.makeText(this, getString(R.string.toast_contact_not_found), Toast.LENGTH_SHORT).show()
+            showMessage(getString(R.string.toast_contact_not_found))
         }
     }
 
@@ -503,7 +630,7 @@ class MainActivity : AppCompatActivity() {
     private fun copyOtp(code: String) {
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager?
         clipboard?.setPrimaryClip(ClipData.newPlainText("OTP", code))
-        Toast.makeText(this, R.string.toast_otp_copied, Toast.LENGTH_SHORT).show()
+        showMessage(getString(R.string.toast_otp_copied))
     }
 
 

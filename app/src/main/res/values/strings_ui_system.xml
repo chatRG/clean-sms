@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Navigation -->
+    <string name="nav_stats">Stats</string>
+
+    <!-- Notification channels -->
+    <string name="notification_channel_otp_name">OTP messages</string>
+    <string name="notification_channel_otp_description">High-priority alerts for one-time passwords</string>
+    <string name="notification_channel_sms_name">Incoming messages</string>
+    <string name="notification_channel_sms_description">Alerts for new text messages</string>
+</resources>

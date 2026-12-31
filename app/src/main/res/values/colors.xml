@@ -54,5 +54,6 @@
 
     <!-- Notification specific colors -->
     <color name="notification_otp_text_color">@color/md_theme_light_onSurface</color>
+    <color name="notification_otp_secondary_color">@color/md_theme_light_onSurfaceVariant</color>
     <color name="notification_otp_icon_tint">@color/md_theme_light_onSurface</color>
 </resources>

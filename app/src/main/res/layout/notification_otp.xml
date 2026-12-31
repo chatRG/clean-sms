@@ -23,9 +23,9 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:textSize="24sp"
-            android:textStyle="bold"
-            android:fontFamily="monospace"
-            android:letterSpacing="0.1"
+            android:fontFamily="@font/google_sans_code"
+            android:textFontWeight="600"
+            android:letterSpacing="0.08"
             android:maxLines="1"
             android:ellipsize="end"
             android:paddingStart="0dp"
@@ -49,11 +49,11 @@
         android:id="@+id/notification_sender_text"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textSize="14sp"
+        android:fontFamily="@font/google_sans_flex"
+        android:textSize="13sp"
         android:maxLines="1"
         android:ellipsize="end"
         android:paddingTop="4dp"
-        android:textColor="@color/notification_otp_text_color"
-        android:alpha="0.7" />
+        android:textColor="@color/notification_otp_secondary_color" />
 
 </LinearLayout>

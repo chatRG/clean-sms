@@ -4,10 +4,14 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.widget.TextView
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import com.google.android.material.color.MaterialColors
-import kotlin.math.abs
 
 object AvatarColorResolver {
     private data class PaletteEntry(
@@ -41,12 +45,6 @@ object AvatarColorResolver {
             R.color.avatar_fallback_bg_surface_variant,
             com.google.android.material.R.attr.colorOnSurfaceVariant,
             R.color.avatar_fallback_fg_surface_variant
-        ),
-        PaletteEntry(
-            com.google.android.material.R.attr.colorErrorContainer,
-            R.color.avatar_fallback_bg_error_container,
-            com.google.android.material.R.attr.colorOnErrorContainer,
-            R.color.avatar_fallback_fg_error_container
         )
     )
 
@@ -81,7 +79,30 @@ object AvatarColorResolver {
             )
             background to foreground
         }
-        val index = abs(key.hashCode()) % resolved.size
-        return resolved[index]
+        return resolved[indexFor(key.ifBlank { "?" }, resolved.size)]
     }
+
+    /** Compose palette, so avatars follow the dynamic scheme instead of the XML baseline. */
+    fun resolve(scheme: ColorScheme, key: String): Pair<Color, Color> {
+        val entries = listOf(
+            scheme.primaryContainer to scheme.onPrimaryContainer,
+            scheme.secondaryContainer to scheme.onSecondaryContainer,
+            scheme.tertiaryContainer to scheme.onTertiaryContainer,
+            scheme.surfaceVariant to scheme.onSurfaceVariant,
+        )
+        return entries[indexFor(key.ifBlank { "?" }, entries.size)]
+    }
+
+    /** Spreads neighbouring keys apart; `ushr 1` keeps the product non-negative. */
+    private fun indexFor(key: String, size: Int): Int =
+        ((key.hashCode() * HashMultiplier) ushr 1) % size
+
+    /** Golden-ratio constant 0x9E3779B1 as a signed 32-bit Int; odd, so it never collapses keys. */
+    private const val HashMultiplier = -0x61C8864F
+}
+
+@Composable
+fun rememberAvatarColors(label: String): Pair<Color, Color> {
+    val scheme = MaterialTheme.colorScheme
+    return remember(scheme, label) { AvatarColorResolver.resolve(scheme, label) }
 }

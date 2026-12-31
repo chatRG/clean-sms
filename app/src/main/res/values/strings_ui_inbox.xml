@@ -1,0 +1,10 @@
+<resources>
+    <string name="inbox_avatar_open">Open contact for %1$s</string>
+    <string name="inbox_open_conversation">Open conversation</string>
+    <string name="inbox_state_unread">Unread</string>
+    <string name="inbox_state_unread_count">%1$d unread</string>
+    <string name="inbox_copy_otp">Copy OTP</string>
+    <string name="inbox_copy_otp_code">Copy OTP %1$s</string>
+    <string name="inbox_search_empty_title">No messages found</string>
+    <string name="inbox_search_empty_body">Try fewer words or check the spelling</string>
+</resources>

@@ -1,6 +1,7 @@
 package com.praveenpuglia.cleansms.ui
 
 import androidx.compose.material3.Badge
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -12,5 +13,10 @@ import com.praveenpuglia.cleansms.R
 @Composable
 fun NewDot(modifier: Modifier = Modifier) {
     val description = stringResource(R.string.whats_new_dot)
-    Badge(modifier.semantics { contentDescription = description })
+    val colorScheme = MaterialTheme.colorScheme
+    Badge(
+        modifier = modifier.semantics { contentDescription = description },
+        containerColor = colorScheme.primary,
+        contentColor = colorScheme.onPrimary,
+    )
 }

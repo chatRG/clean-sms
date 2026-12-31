@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -21,11 +22,14 @@ import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import com.praveenpuglia.cleansms.ScaledBitmaps
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+/** Smallest avatar that draws an initial; below this the circle is too small for a legible glyph. */
+private val InitialMinSize = 28.dp
 
 @Composable
 fun ContactAvatar(
@@ -62,11 +66,17 @@ fun ContactAvatar(
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
             )
-        } else {
+        } else if (size >= InitialMinSize) {
+            val style = if (size >= 40.dp) {
+                MaterialTheme.typography.titleMediumEmphasized
+            } else {
+                MaterialTheme.typography.labelLarge
+            }
             Text(
                 label.firstOrNull { it.isLetter() }?.uppercaseChar()?.toString() ?: "#",
                 color = foreground,
-                fontWeight = FontWeight.Bold,
+                style = style,
+                maxLines = 1,
             )
         }
     }

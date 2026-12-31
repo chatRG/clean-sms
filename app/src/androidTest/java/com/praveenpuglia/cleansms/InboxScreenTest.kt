@@ -119,7 +119,6 @@ class InboxScreenTest {
         val all = SearchResultItem(30, 30, "VM-BANK-T", null, "Rs.500 credited", 1, null, null, MessageCategory.TRANSACTIONAL, isUnread = true)
         var selectedPage by mutableIntStateOf(0)
         var copied = ""
-        var openedStats = false
         composeRule.setContent {
             CleanSmsTheme {
                 InboxScreen(
@@ -144,7 +143,7 @@ class InboxScreenTest {
                     onSearchModeChange = {},
                     onSearchQueryChange = {},
                     onUnreadOnlyChange = {},
-                    onOpenStats = { openedStats = true },
+                    onOpenStats = {},
                     onOpenSettings = {},
                     onNewMessage = {},
                     onThreadClick = {},
@@ -169,11 +168,13 @@ class InboxScreenTest {
         assertEquals(20f, composeRule.onNodeWithText("Messages").getBoundsInRoot().left.value, 0.5f)
         assertEquals(20f, composeRule.onNodeWithText("All", useUnmergedTree = true).getBoundsInRoot().left.value, 0.5f)
         composeRule.onNodeWithTag(MainInboxTestTags.message(30)).assertIsDisplayed()
-        composeRule.onNodeWithTag(MainInboxTestTags.tabUnread(0), useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag(MainInboxTestTags.tabUnread(0), useUnmergedTree = true).assertDoesNotExist()
 
         composeRule.onNodeWithTag(MainInboxTestTags.tab(1)).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(MainInboxTestTags.tab(1)).assertIsSelected()
+        // The unread dot only appears on tabs that are not the one you are looking at
+        composeRule.onNodeWithTag(MainInboxTestTags.tabUnread(0), useUnmergedTree = true).assertExists()
         composeRule.onNodeWithTag(MainInboxTestTags.otpCode(20)).assertIsDisplayed().performClick()
         composeRule.runOnIdle { assertEquals("892341", copied) }
 
@@ -196,10 +197,6 @@ class InboxScreenTest {
         assertTrue(badge.left >= name.right)
         assertTrue(badge.bottom <= snippet.top)
         composeRule.onNodeWithContentDescription("Contains spam").assertIsDisplayed()
-
-        composeRule.onNodeWithTag(MainInboxTestTags.MORE).performClick()
-        composeRule.onNodeWithTag(MainInboxTestTags.STATS).performClick()
-        composeRule.runOnIdle { assertTrue(openedStats) }
     }
 
     @Test

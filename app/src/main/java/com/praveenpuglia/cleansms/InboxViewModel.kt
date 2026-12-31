@@ -7,7 +7,6 @@ import android.database.sqlite.SQLiteException
 import android.net.Uri
 import android.provider.Telephony
 import android.util.Log
-import android.widget.Toast
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -26,6 +25,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/**
+ * A one-shot snackbar message from the inbox. [undoEntryIds] holds the trash entries a delete
+ * moved when the action can still be undone.
+ */
+data class InboxMessage(val id: Long, val text: String, val undoEntryIds: Set<Long>? = null)
 
 /**
  * Inbox state and SMS provider work. Lives across configuration changes, so tabs, filters, search
@@ -61,6 +66,9 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
     var searchMode by mutableStateOf(false); private set
     var searchQuery by mutableStateOf(""); private set
     var searchResults by mutableStateOf<List<SearchResultItem>>(emptyList()); private set
+    /** Latest snackbar event; MainActivity shows it and calls [consumeMessage] when done. */
+    var message: InboxMessage? by mutableStateOf(null); private set
+    private var nextMessageId = 0L
     private var allMessagesForSearch: List<SearchResultItem> = emptyList()
 
     /** Conversations with blocked senders: left out of every list here, search included. */
@@ -123,7 +131,15 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
                     // Categorize the thread
                     val category = CategoryStorage.getCategoryOrCompute(app, address, threadId)
                     
-                    map[threadId] = ThreadItem(threadId, address, date, body, category = category, rules = rulesOf(address))
+                    map[threadId] = ThreadItem(
+                        threadId,
+                        address,
+                        date,
+                        body,
+                        category = category,
+                        rules = rulesOf(address),
+                        brandName = SenderBrands.displayName(app, address),
+                    )
                 }
                 val isUnread = idxRead >= 0 && c.getInt(idxRead) == 0
                 if (isUnread && idxId >= 0 && c.getLong(idxId) in markedUnread) {
@@ -395,7 +411,7 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { SenderRules.set(app, rule, addresses, on) }
             if (rule == SenderRule.BLOCKED) addresses.forEach { NotificationManagerCompat.from(app).cancel(it.hashCode()) } // one per sender
-            Toast.makeText(app, rule.confirmation(on), Toast.LENGTH_SHORT).show()
+            message = InboxMessage(nextMessageId++, app.getString(rule.confirmation(on)))
             reload()
         }
     }
@@ -424,7 +440,8 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
         exitSelectionMode() // see markSelectionAsRead
         viewModelScope.launch {
             val marked = withContext(Dispatchers.IO) { MarkedUnread.mark(app, conversations, messageIds) }
-            Toast.makeText(app, if (marked) R.string.toast_messages_marked_unread else R.string.toast_messages_mark_unread_failed, Toast.LENGTH_SHORT).show()
+            val text = app.getString(if (marked) R.string.toast_messages_marked_unread else R.string.toast_messages_mark_unread_failed)
+            message = InboxMessage(nextMessageId++, text)
             reload()
         }
     }
@@ -470,11 +487,8 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
                     false
                 }.also { MarkReadReceiver.dismissSettledNotifications(app) }
             }
-            Toast.makeText(
-                app,
-                app.getString(if (success) R.string.toast_messages_marked_read else R.string.toast_messages_mark_read_failed),
-                Toast.LENGTH_SHORT,
-            ).show()
+            val text = app.getString(if (success) R.string.toast_messages_marked_read else R.string.toast_messages_mark_read_failed)
+            message = InboxMessage(nextMessageId++, text)
             reload()
         }
     }
@@ -500,8 +514,29 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
                 (Trash.moveConversations(app, conversations) + Trash.moveMessages(app, filteredMessageIds))
                     .also { MarkReadReceiver.dismissSettledNotifications(app) }
             }
-            val message = if (deleted.isNotEmpty()) R.string.toast_messages_deleted else R.string.toast_messages_delete_failed
-            Toast.makeText(app, app.getString(message), Toast.LENGTH_SHORT).show()
+            val text = app.getString(
+                if (deleted.isNotEmpty()) R.string.toast_messages_deleted else R.string.toast_messages_delete_failed,
+            )
+            message = if (deleted.isNotEmpty()) {
+                InboxMessage(nextMessageId++, text, deleted)
+            } else {
+                InboxMessage(nextMessageId++, text)
+            }
+            reload()
+        }
+    }
+
+    /** Clears [message] once the activity has shown it, unless a newer one replaced it. */
+    fun consumeMessage(id: Long) {
+        if (message?.id == id) message = null
+    }
+
+    /** Puts deleted messages back when the snackbar's Undo action is used. */
+    fun undoDelete(entryIds: Set<Long>) {
+        if (entryIds.isEmpty()) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { Trash.restore(app, entryIds) }
+            if (message?.undoEntryIds == entryIds) message = null
             reload()
         }
     }

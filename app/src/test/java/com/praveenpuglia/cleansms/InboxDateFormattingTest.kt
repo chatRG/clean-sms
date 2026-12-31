@@ -28,6 +28,16 @@ class InboxDateFormattingTest {
     }
 
     @Test
+    fun formats24HourTimes() {
+        val now = date(2026, Calendar.AUGUST, 8, 12, 0)
+
+        assertEquals("09:05", formatInboxDate(date(2026, Calendar.AUGUST, 8, 9, 5), now, is24Hour = true))
+        assertEquals("Yesterday, 23:59", formatInboxDate(date(2026, Calendar.AUGUST, 7, 23, 59), now, is24Hour = true))
+        assertEquals("Sun, 00:05", formatInboxDate(date(2026, Calendar.AUGUST, 2, 0, 5), now, is24Hour = true))
+        assertEquals("30 Jul, 14:05", formatInboxDate(date(2026, Calendar.JULY, 30, 14, 5), now, is24Hour = true))
+    }
+
+    @Test
     fun highlightsEveryCaseInsensitiveSearchOccurrence() {
         val highlighted = highlightedText("OTP otp OtP", "otp", Color.Red)
 

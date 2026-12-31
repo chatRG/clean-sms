@@ -17,6 +17,7 @@ EXTRA = os.path.join(ROOT, 'data/dlt/extra-headers.csv')
 BRANDS = os.path.join(ROOT, 'data/brands.json')
 LOGOS = os.path.join(ROOT, 'app/src/main/res/drawable-nodpi')
 OUT = os.path.join(ROOT, 'app/src/main/assets/sender_brands.tsv')
+NAMES_OUT = os.path.join(ROOT, 'app/src/main/assets/sender_brand_names.tsv')
 MONEY_OUT = os.path.join(ROOT, 'app/src/main/assets/money_senders.tsv')
 
 
@@ -76,6 +77,11 @@ def main():
     pending = sorted({b['id'] for b in brands} - with_logo)
     mapping, fallback = header_map(with_logo)
     write(OUT, mapping + fallback)
+
+    # Brand ids -> display names ("ZipRide" for VM-ZIPRDE-S), including brands without a logo.
+    names = sorted((b['id'], b['name']) for b in brands if b.get('name'))
+    write(NAMES_OUT, names)
+    print(f"{len(names)} brand names -> {os.path.relpath(NAMES_OUT, ROOT)}")
 
     # Banks and card issuers whose transaction alerts Highlights reads, logo or not. "@id" rows carry
     # the name shown for the account ("HDFC Bank ••4521").

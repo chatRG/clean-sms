@@ -6,31 +6,38 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.praveenpuglia.cleansms.R
+import com.praveenpuglia.cleansms.SimSlots
+import com.praveenpuglia.cleansms.ui.components.AppIconButton
 
-/** The inline SIM badge next to timestamps: small enough to sit with 11-12sp text. */
-val SimIndicatorSize = 14.dp
+/** The inline SIM badge next to timestamps: large enough for its 11sp digit. */
+val SimIndicatorSize = 18.dp
 
 /** Space between the badge's edge and its card outline (Material Symbols sim_card spans x=160..800 of 960). */
 val SimIndicatorEndInset = SimIndicatorSize * (160f / 960f)
+
+/** Shows SIM badges only when the phone has more than one active SIM. */
+@Composable
+fun rememberShowSimBadge(): Boolean {
+    val context = LocalContext.current
+    return remember(context) { SimSlots.activeSims(context).size > 1 }
+}
 
 @Composable
 fun SimIndicator(
@@ -39,16 +46,15 @@ fun SimIndicator(
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     description: String? = null,
 ) {
+    val resolvedDescription = description ?: stringResource(R.string.sim_badge, slot ?: 0)
     SimGlyph(
         slot = slot,
         color = color,
         width = SimIndicatorSize,
         height = SimIndicatorSize,
-        fontSize = 7.sp,
+        style = MaterialTheme.typography.labelSmall,
         topPadding = 1.dp,
-        modifier = modifier.clearAndSetSemantics {
-            if (description != null) contentDescription = description
-        },
+        modifier = modifier.clearAndSetSemantics { contentDescription = resolvedDescription },
     )
 }
 
@@ -63,9 +69,8 @@ fun SimSwitch(
     description: String,
     modifier: Modifier = Modifier,
 ) {
-    IconButton(
+    AppIconButton(
         onClick = onClick,
-        colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
         modifier = modifier.semantics { contentDescription = description },
     ) {
         Crossfade(
@@ -75,10 +80,10 @@ fun SimSwitch(
         ) { currentSlot ->
             SimGlyph(
                 slot = currentSlot,
-                color = LocalContentColor.current,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 width = 24.dp,
                 height = 24.dp,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 topPadding = 2.dp,
             )
         }
@@ -91,7 +96,7 @@ private fun SimGlyph(
     color: Color,
     width: Dp,
     height: Dp,
-    fontSize: TextUnit,
+    style: TextStyle,
     topPadding: Dp,
     modifier: Modifier = Modifier,
 ) {
@@ -109,9 +114,8 @@ private fun SimGlyph(
         Text(
             (slot ?: "?").toString(),
             color = color,
-            fontSize = fontSize,
-            lineHeight = fontSize,
-            fontWeight = FontWeight.ExtraBold,
+            style = style,
+            maxLines = 1,
             modifier = Modifier.padding(top = topPadding),
         )
     }

@@ -170,5 +170,71 @@ object FuzzySearch {
             .sortedWith(compareByDescending<SearchResultItem> { it.relevanceScore }
                 .thenByDescending { it.date }) // Secondary sort by date for same relevance
     }
+
+    /**
+     * Character ranges in [text] worth highlighting for [query], worked out the same way [score]
+     * matches: literal occurrences first (all of them, case-insensitive), then each word of a
+     * multi-word query, and otherwise the greedy subsequence that makes a fuzzy match. Ranges are
+     * inclusive and never overlap within a run (consecutive fuzzy characters are merged).
+     */
+    fun highlightRanges(text: String, query: String): List<IntRange> {
+        if (text.isEmpty() || query.isBlank()) return emptyList()
+        val textLower = text.lowercase()
+        val queryLower = query.lowercase()
+        val literal = literalRanges(textLower, queryLower)
+        if (literal.isNotEmpty()) return literal
+        val words = queryLower.split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (words.size > 1) {
+            val wordRanges = words.flatMap { word -> literalRanges(textLower, word) }.sortedBy { it.first }
+            if (wordRanges.isNotEmpty()) return wordRanges
+        }
+        if (queryLower.length < 3) return emptyList()
+        val indices = subsequenceIndices(textLower, queryLower)
+        if (indices.size != queryLower.length) return emptyList()
+        return mergeRuns(indices)
+    }
+
+    /** Every case-insensitive occurrence of [query] in [text], allowing overlaps. */
+    private fun literalRanges(text: String, query: String): List<IntRange> {
+        val ranges = mutableListOf<IntRange>()
+        var start = 0
+        while (true) {
+            val index = text.indexOf(query, start)
+            if (index < 0) break
+            ranges += index until index + query.length
+            start = index + 1
+        }
+        return ranges
+    }
+
+    /** Indices of the characters consumed by the greedy in-order match of [query] in [text]. */
+    private fun subsequenceIndices(text: String, query: String): List<Int> {
+        val indices = mutableListOf<Int>()
+        var queryIndex = 0
+        for (index in text.indices) {
+            if (queryIndex < query.length && text[index] == query[queryIndex]) {
+                indices += index
+                queryIndex++
+            }
+        }
+        return indices
+    }
+
+    private fun mergeRuns(indices: List<Int>): List<IntRange> {
+        val ranges = mutableListOf<IntRange>()
+        var start = indices.first()
+        var end = start
+        for (index in indices.drop(1)) {
+            if (index == end + 1) {
+                end = index
+            } else {
+                ranges += start..end
+                start = index
+                end = index
+            }
+        }
+        ranges += start..end
+        return ranges
+    }
 }
 

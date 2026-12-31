@@ -177,8 +177,12 @@ class SenderRulesTest {
             assertEquals(1, unread(OLDER))
 
             insert(OLDER, "Brand new", System.currentTimeMillis(), read = 0)
+            composeRule.waitUntil(5_000) { has(MainInboxTestTags.threadUnread(thread)) }
+            // One new message reads as unread without a count badge; the count appears above one
+            assertFalse("one new message has no count badge", has(MainInboxTestTags.unreadBadge(thread)))
+            insert(OLDER, "And another", System.currentTimeMillis() + 1, read = 0)
             composeRule.waitUntil(5_000) { has(MainInboxTestTags.unreadBadge(thread)) }
-            composeRule.onNodeWithTag(MainInboxTestTags.unreadBadge(thread), useUnmergedTree = true).assert(hasAnyDescendant(hasText("1")))
+            composeRule.onNodeWithTag(MainInboxTestTags.unreadBadge(thread), useUnmergedTree = true).assert(hasAnyDescendant(hasText("2")))
 
             composeRule.onNodeWithTag(MainInboxTestTags.thread(thread)).performSemanticsAction(SemanticsActions.OnLongClick)
             composeRule.onNodeWithContentDescription("Mark selected conversations or messages as read").performClick()

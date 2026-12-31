@@ -3,7 +3,6 @@ package com.praveenpuglia.cleansms.ui.inbox
 import com.praveenpuglia.cleansms.ui.SenderRuleIcons
 import com.praveenpuglia.cleansms.ui.SenderMenu
 import com.praveenpuglia.cleansms.SenderRule
-import androidx.compose.material3.BadgedBox
 import com.praveenpuglia.cleansms.WhatsNew
 import com.praveenpuglia.cleansms.ui.NewDot
 import com.praveenpuglia.cleansms.ui.SelectableRowSurface
@@ -66,21 +65,21 @@ import androidx.compose.ui.semantics.customActions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -100,14 +99,15 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FloatingActionButtonDefaults
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MediumFloatingActionButton
 import com.praveenpuglia.cleansms.ui.EmptyState
 import androidx.compose.material3.Badge
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
@@ -128,20 +128,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick as semanticsOnClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -150,18 +153,26 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.praveenpuglia.cleansms.AvatarColorResolver
+import com.praveenpuglia.cleansms.FuzzySearch
 import com.praveenpuglia.cleansms.MessageCategory
 import com.praveenpuglia.cleansms.OtpMessageItem
 import com.praveenpuglia.cleansms.R
 import com.praveenpuglia.cleansms.SearchResultItem
 import com.praveenpuglia.cleansms.ThreadItem
 import com.praveenpuglia.cleansms.Trash
+import com.praveenpuglia.cleansms.rememberAvatarColors
 import com.praveenpuglia.cleansms.ui.ContactAvatar
+import com.praveenpuglia.cleansms.ui.DateFormats
 import com.praveenpuglia.cleansms.ui.SimIndicator
+import com.praveenpuglia.cleansms.ui.components.AppIconButton
+import com.praveenpuglia.cleansms.ui.rememberIs24Hour
+import com.praveenpuglia.cleansms.ui.rememberLocale
+import com.praveenpuglia.cleansms.ui.rememberShowSimBadge
+import com.praveenpuglia.cleansms.ui.rowClickable
+import com.praveenpuglia.cleansms.ui.theme.GoogleSansCode
+import com.praveenpuglia.cleansms.ui.theme.Spacing
 import java.time.LocalDate
 import androidx.compose.ui.geometry.Offset
-import java.util.Calendar
 import java.util.Locale
 
 sealed interface InboxPage {
@@ -285,7 +296,7 @@ fun InboxScreen(
             onDismissRequest = onDeleteDismiss,
             title = { Text(stringResource(R.string.dialog_delete_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.Sm)) {
                     Text(
                         if (count == 1) stringResource(R.string.dialog_delete_message_single)
                         else pluralStringResource(R.plurals.dialog_delete_message_multiple, count, count),
@@ -293,8 +304,8 @@ fun InboxScreen(
                     Text(stringResource(R.string.trash_delete_note, Trash.KEEP_DAYS))
                 }
             },
-            confirmButton = { TextButton(onClick = onDeleteConfirm) { Text(stringResource(R.string.dialog_delete_positive)) } },
-            dismissButton = { TextButton(onClick = onDeleteDismiss) { Text(stringResource(R.string.dialog_delete_negative)) } },
+            confirmButton = { TextButton(onClick = onDeleteConfirm, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.dialog_delete_positive)) } },
+            dismissButton = { TextButton(onClick = onDeleteDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.dialog_delete_negative)) } },
         )
     }
 
@@ -306,7 +317,7 @@ fun InboxScreen(
     var rocketFrom by remember { mutableStateOf<Offset?>(null) } // while the New Year show runs
 
     Surface(color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
             if (searchMode) {
                 SearchHeader(
                     query = searchQuery,
@@ -330,7 +341,6 @@ fun InboxScreen(
                     onTabReorderHintSeen = onTabReorderHintSeen,
                     onSearch = { onSearchModeChange(true) },
                     onUnreadOnlyChange = onUnreadOnlyChange,
-                    onOpenStats = onOpenStats,
                     onOpenTrash = onOpenTrash,
                     onOpenBlocked = onOpenBlocked,
                     onOpenSettings = onOpenSettings,
@@ -354,11 +364,22 @@ fun InboxScreen(
             if (permissionRequired) {
                 Text(
                     stringResource(R.string.main_permission_required),
-                    modifier = Modifier.padding(24.dp),
+                    modifier = Modifier.padding(Spacing.Xl),
                     style = MaterialTheme.typography.bodyLarge,
                 )
             } else if (searchMode) {
-                MessageList(searchResults, searchQuery, onMessageClick, Modifier.weight(1f).testTag(MainInboxTestTags.SEARCH_RESULTS), rules)
+                val searchEmpty = loaded && searchQuery.isNotBlank() && searchResults.isEmpty()
+                if (searchEmpty) {
+                    Box(Modifier.weight(1f).testTag(MainInboxTestTags.SEARCH_RESULTS)) {
+                        EmptyState(
+                            R.drawable.ic_search,
+                            stringResource(R.string.inbox_search_empty_title),
+                            stringResource(R.string.inbox_search_empty_body),
+                        )
+                    }
+                } else {
+                    MessageList(searchResults, searchQuery, onMessageClick, Modifier.weight(1f).testTag(MainInboxTestTags.SEARCH_RESULTS), rules)
+                }
             } else {
                 InboxPager(
                     pages = pages,
@@ -390,7 +411,7 @@ fun InboxScreen(
         }
 
         if (!permissionRequired && !searchMode) {
-            Box(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp)) {
+            Box(Modifier.fillMaxSize().safeDrawingPadding().padding(Spacing.Lg)) {
                 AnimatedVisibility(
                     visible = !selectionMode,
                     enter = scaleIn(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
@@ -412,15 +433,18 @@ fun InboxScreen(
                     onSelectAll = onSelectAll,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 ) {
-                    IconButton(onClick = if (selectionHasUnread) onMarkAsRead else onMarkAsUnread, enabled = hasSelection, shapes = IconButtonDefaults.shapes()) {
-                        Icon(
-                            painterResource(if (selectionHasUnread) R.drawable.ic_mark_read else R.drawable.ic_mark_unread),
-                            contentDescription = stringResource(if (selectionHasUnread) R.string.mark_selected_read_content_description else R.string.mark_selected_unread_content_description),
-                        )
-                    }
-                    IconButton(onClick = onDeleteRequest, enabled = hasSelection, shapes = IconButtonDefaults.shapes()) {
-                        Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.delete_selected_content_description))
-                    }
+                    AppIconButton(
+                        onClick = if (selectionHasUnread) onMarkAsRead else onMarkAsUnread,
+                        enabled = hasSelection,
+                        icon = painterResource(if (selectionHasUnread) R.drawable.ic_mark_read else R.drawable.ic_mark_unread),
+                        contentDescription = stringResource(if (selectionHasUnread) R.string.mark_selected_read_content_description else R.string.mark_selected_unread_content_description),
+                    )
+                    AppIconButton(
+                        onClick = onDeleteRequest,
+                        enabled = hasSelection,
+                        icon = painterResource(R.drawable.ic_delete),
+                        contentDescription = stringResource(R.string.delete_selected_content_description),
+                    )
                     SenderMenu(selectedSenderRules, onSenderRule, enabled = hasSelection)
                 }
             }
@@ -434,40 +458,75 @@ private fun SearchHeader(query: String, onQueryChange: (String) -> Unit, onClose
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
+    val searchHint = stringResource(R.string.main_search)
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
         keyboard?.show()
     }
     Surface {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 16.dp, end = 16.dp, bottom = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = Spacing.Xs, top = Spacing.Md, end = Spacing.Lg, bottom = Spacing.Md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onClose) {
-                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.main_close_search))
-            }
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {
-                    keyboard?.hide()
-                    focusManager.clearFocus()
-                }),
-                modifier = Modifier.weight(1f).height(48.dp).focusRequester(focusRequester).testTag(MainInboxTestTags.SEARCH_INPUT),
-                decorationBox = { input ->
-                    Box(contentAlignment = Alignment.CenterStart) {
-                        if (query.isEmpty()) Text(stringResource(R.string.main_search_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        input()
-                    }
-                },
+            AppIconButton(
+                onClick = onClose,
+                icon = painterResource(R.drawable.ic_arrow_back),
+                contentDescription = stringResource(R.string.main_close_search),
             )
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }, modifier = Modifier.testTag(MainInboxTestTags.CLEAR_SEARCH)) {
-                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.main_clear_search))
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.weight(1f),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = Spacing.Md, end = Spacing.Xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_search),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    BasicTextField(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = {
+                            keyboard?.hide()
+                            focusManager.clearFocus()
+                        }),
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = Spacing.Sm)
+                            .heightIn(min = 48.dp)
+                            .focusRequester(focusRequester)
+                            .semantics { if (query.isEmpty()) contentDescription = searchHint }
+                            .testTag(MainInboxTestTags.SEARCH_INPUT),
+                        decorationBox = { input ->
+                            Box(contentAlignment = Alignment.CenterStart) {
+                                if (query.isEmpty()) {
+                                    Text(
+                                        stringResource(R.string.main_search_hint),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                    )
+                                }
+                                input()
+                            }
+                        },
+                    )
+                    if (query.isNotEmpty()) {
+                        AppIconButton(
+                            onClick = { onQueryChange("") },
+                            icon = painterResource(R.drawable.ic_close),
+                            contentDescription = stringResource(R.string.main_clear_search),
+                            modifier = Modifier.testTag(MainInboxTestTags.CLEAR_SEARCH),
+                        )
+                    }
                 }
             }
         }
@@ -491,7 +550,6 @@ private fun InboxHeader(
     onTabReorderHintSeen: () -> Unit,
     onSearch: () -> Unit,
     onUnreadOnlyChange: (Boolean) -> Unit,
-    onOpenStats: () -> Unit,
     onOpenTrash: () -> Unit,
     onOpenBlocked: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -503,7 +561,7 @@ private fun InboxHeader(
         Column {
             // At least one icon button tall in both modes, so the tabs and list below never shift
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 16.dp, end = 12.dp).heightIn(min = 48.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = Spacing.Md, top = Spacing.Lg, end = Spacing.Md).heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SelectionHeader(
@@ -511,14 +569,18 @@ private fun InboxHeader(
                     onExitSelection = onExitSelection,
                     title = title,
                 ) {
-                    IconButton(onClick = onSearch, shapes = IconButtonDefaults.shapes(), modifier = Modifier.testTag(MainInboxTestTags.SEARCH)) {
-                        Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.main_search))
-                    }
+                    AppIconButton(
+                        onClick = onSearch,
+                        icon = painterResource(R.drawable.ic_search),
+                        contentDescription = stringResource(R.string.main_search),
+                        modifier = Modifier.testTag(MainInboxTestTags.SEARCH),
+                    )
                     Box {
-                        IconButton(onClick = { menuExpanded = true }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.testTag(MainInboxTestTags.MORE)) {
-                            BadgedBox(badge = { if (WhatsNew.unseen) NewDot() }) {
-                                Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.main_more_options))
-                            }
+                        AppIconButton(
+                            onClick = { menuExpanded = true },
+                            modifier = Modifier.testTag(MainInboxTestTags.MORE),
+                        ) {
+                            Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.main_more_options))
                         }
                         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                             DropdownMenuItem(
@@ -531,15 +593,6 @@ private fun InboxHeader(
                                 trailingIcon = {
                                     if (unreadOnly) Icon(painterResource(R.drawable.ic_check), contentDescription = null)
                                 },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.stats_title)) },
-                                leadingIcon = { Icon(painterResource(R.drawable.ic_bar_chart), contentDescription = null) },
-                                onClick = {
-                                    menuExpanded = false
-                                    onOpenStats()
-                                },
-                                modifier = Modifier.testTag(MainInboxTestTags.STATS),
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.trash_title)) },
@@ -578,7 +631,7 @@ private fun InboxHeader(
                     onClick = { onUnreadOnlyChange(false) },
                     label = { Text(stringResource(R.string.main_unread), style = MaterialTheme.typography.labelMedium) },
                     trailingIcon = { Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.main_clear_unread), modifier = Modifier.size(InputChipDefaults.IconSize)) },
-                    modifier = Modifier.padding(start = 20.dp, top = 6.dp).height(32.dp).testTag(MainInboxTestTags.UNREAD_CHIP),
+                    modifier = Modifier.padding(start = Spacing.Page, top = Spacing.Sm).testTag(MainInboxTestTags.UNREAD_CHIP),
                 )
             }
             TabReorderHint(show = showTabReorderHint && !selectionMode, onSeen = onTabReorderHintSeen) {
@@ -598,14 +651,14 @@ private fun GroupNotice(onSettings: () -> Unit, onDismiss: () -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
         shape = MaterialTheme.shapes.large,
-        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp).testTag(MainInboxTestTags.GROUP_NOTICE),
+        modifier = Modifier.fillMaxWidth().padding(start = Spacing.Md, end = Spacing.Md, top = Spacing.Md).testTag(MainInboxTestTags.GROUP_NOTICE),
     ) {
-        Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 8.dp, bottom = 4.dp)) {
+        Column(Modifier.padding(start = Spacing.Lg, top = Spacing.Lg, end = Spacing.Sm, bottom = Spacing.Xs)) {
             Text(stringResource(R.string.group_notice_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.group_notice_body), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp, end = 8.dp))
+            Text(stringResource(R.string.group_notice_body), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = Spacing.Xs, end = Spacing.Sm))
             Row(Modifier.align(Alignment.End)) {
-                TextButton(onClick = onSettings) { Text(stringResource(R.string.group_notice_settings)) }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.tab_reorder_hint_ok)) }
+                TextButton(onClick = onSettings, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.group_notice_settings)) }
+                TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.tab_reorder_hint_ok)) }
             }
         }
     }
@@ -632,7 +685,7 @@ private fun TabReorderHint(show: Boolean, onSeen: () -> Unit, content: @Composab
             RichTooltip(
                 modifier = Modifier.testTag(MainInboxTestTags.TAB_REORDER_HINT),
                 title = { Text(stringResource(R.string.tab_reorder_hint_title)) },
-                action = { TextButton(onClick = { scope.launch { state.dismiss() } }) { Text(stringResource(R.string.tab_reorder_hint_ok)) } },
+                action = { TextButton(onClick = { scope.launch { state.dismiss() } }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.tab_reorder_hint_ok)) } },
             ) { Text(stringResource(R.string.tab_reorder_hint_body)) }
         },
         state = state,
@@ -676,11 +729,13 @@ private fun InboxTabs(
     // Tabs that just changed slot start from where they were drawn and spring into place:
     // neighbours sliding into the gap, and the dropped tab settling.
     val slides = remember { mutableStateMapOf<InboxPage, Animatable<Float, AnimationVector1D>>() }
+    val slideSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val pressReleaseSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     fun slide(page: InboxPage, from: Float) {
         val offset = slides.getOrPut(page) { Animatable(0f) }
         scope.launch {
             offset.snapTo(offset.value + from)
-            offset.animateTo(0f, spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow))
+            offset.animateTo(0f, slideSpec)
         }
     }
     // The held tab leans into the direction it's moving and wobbles level when it stops
@@ -741,8 +796,24 @@ private fun InboxTabs(
     var heldSelectedIndex by remember { mutableIntStateOf(0) }
     val selectedSlot = if (dragged != null) heldSelectedIndex else order.indexOf(selectedPage).coerceAtLeast(0)
     // That held slot may belong to another tab mid-drag, so the underline fades out until the drop.
-    val indicatorAlpha by animateFloatAsState(if (dragged != null) 0f else 1f, label = "tabIndicator")
-    PrimaryScrollableTabRow(
+    val indicatorAlpha by animateFloatAsState(
+        targetValue = if (dragged != null) 0f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "tabIndicator",
+    )
+    val startFade by animateFloatAsState(
+        targetValue = if (rowScroll.canScrollBackward) 1f else 0f,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "tabStartFade",
+    )
+    val endFade by animateFloatAsState(
+        targetValue = if (rowScroll.canScrollForward) 1f else 0f,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "tabEndFade",
+    )
+    val tabEdgeFade = MaterialTheme.colorScheme.surface
+    Box(Modifier.fillMaxWidth()) {
+        PrimaryScrollableTabRow(
         selectedTabIndex = selectedSlot,
         scrollState = rowScroll,
         indicator = {
@@ -757,7 +828,7 @@ private fun InboxTabs(
         minTabWidth = 0.dp,
         containerColor = Color.Transparent,
         divider = {},
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp).onSizeChanged { rowWidth = it.width }.testTag(MainInboxTestTags.TABS),
+        modifier = Modifier.fillMaxWidth().padding(top = Spacing.Xs).onSizeChanged { rowWidth = it.width }.testTag(MainInboxTestTags.TABS),
     ) {
         order.forEachIndexed { index, page ->
             key(page) {
@@ -769,9 +840,7 @@ private fun InboxTabs(
                 // Broken free: pops off the surface with an overshoot once the hold completes
                 val lift by animateFloatAsState(
                     targetValue = if (isDragged) 1f else 0f,
-                    // Pops up with an overshoot; settles without one (bouncing past zero shrank the tab and blinked the pill)
-                    animationSpec = if (isDragged) spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow)
-                    else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+                    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>(),
                     label = "tabLift",
                 )
                 val liftedColor = MaterialTheme.colorScheme.secondaryContainer
@@ -804,7 +873,7 @@ private fun InboxTabs(
                     slide(page, dragOffset)
                     dragged = null
                     dragOffset = 0f
-                    scope.launch { tilt.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy)) }
+                    scope.launch { tilt.animateTo(0f, slideSpec) }
                     // Clear the rise at once so the relief (the larger of rise and lift) fades out with the lift alone
                     scope.launch { press.snapTo(0f) }
                     if (completed) {
@@ -842,7 +911,7 @@ private fun InboxTabs(
                                     if (held == null) {
                                         // Let go (a tap) or moved away (a scroll) before breaking free
                                         rise.cancel()
-                                        scope.launch { press.animateTo(0f, spring(stiffness = Spring.StiffnessMedium)) }
+                                        scope.launch { press.animateTo(0f, pressReleaseSpec) }
                                         return@awaitEachGesture
                                     }
                                     heldSelectedIndex = order.indexOf(selectedPage).coerceAtLeast(0)
@@ -914,12 +983,21 @@ private fun InboxTabs(
                                         painterResource(R.drawable.ic_notifications_off),
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(end = 6.dp).size(16.dp),
+                                        modifier = Modifier.padding(end = Spacing.Sm).size(16.dp),
                                     )
                                 }
                                 Box {
-                                    Text(pageLabel(page), modifier = Modifier.padding(end = 8.dp))
-                                    if (unread) Box(Modifier.align(Alignment.TopEnd).offset(y = (-2).dp).size(6.dp).background(MaterialTheme.colorScheme.error, CircleShape).testTag(MainInboxTestTags.tabUnread(index)))
+                                    Text(pageLabel(page), modifier = Modifier.padding(end = Spacing.Sm))
+                                    if (unread && page != selectedPage) {
+                                        Box(
+                                            Modifier
+                                                .align(Alignment.TopEnd)
+                                                .offset(y = -Spacing.Xxs)
+                                                .size(6.dp)
+                                                .background(MaterialTheme.colorScheme.error, CircleShape)
+                                                .testTag(MainInboxTestTags.tabUnread(index)),
+                                        )
+                                    }
                                 }
                                 if (count > 0) {
                                     Text(
@@ -934,6 +1012,25 @@ private fun InboxTabs(
                     )
                 }
             }
+        }
+        }
+        Box(Modifier.matchParentSize()) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .width(Spacing.Lg)
+                    .fillMaxHeight()
+                    .graphicsLayer { alpha = startFade }
+                    .background(Brush.horizontalGradient(listOf(tabEdgeFade, Color.Transparent))),
+            )
+            Box(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .width(Spacing.Lg)
+                    .fillMaxHeight()
+                    .graphicsLayer { alpha = endFade }
+                    .background(Brush.horizontalGradient(listOf(Color.Transparent, tabEdgeFade))),
+            )
         }
     }
 }
@@ -1068,7 +1165,7 @@ private fun ThreadList(
     state: LazyListState,
 ) {
     FollowNewItemsAtTop(state, items.firstOrNull()?.threadId)
-    LazyColumn(state = state, contentPadding = PaddingValues(top = 4.dp, bottom = 88.dp), modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+    LazyColumn(state = state, contentPadding = PaddingValues(top = Spacing.Xs, bottom = InboxListBottomPadding), modifier = Modifier.fillMaxSize().padding(horizontal = Spacing.Sm)) {
         itemsIndexed(items, key = { _, item -> item.threadId }) { index, item ->
             Column(Modifier.animateItem()) {
                 ThreadRow(item, selectionMode, item.threadId in selectedIds, onClick, onAvatarClick, onLongClick)
@@ -1088,10 +1185,20 @@ private fun ThreadRow(
     onAvatarClick: (ThreadItem) -> Unit,
     onLongClick: (ThreadItem) -> Unit,
 ) {
+    val openLabel = stringResource(R.string.inbox_open_conversation)
+    val unreadState = when {
+        !item.hasUnread -> null
+        item.unreadCount > 1 -> stringResource(R.string.inbox_state_unread_count, item.unreadCount)
+        else -> stringResource(R.string.inbox_state_unread)
+    }
+    val formatDate = rememberInboxDateFormatter()
     SelectableRowSurface(selected) {
         Row(
-            modifier = Modifier.fillMaxWidth().combinedClickable(onClick = { onClick(item) }, onLongClick = { onLongClick(item) })
-                .padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 22.dp).testTag(MainInboxTestTags.thread(item.threadId)),
+            modifier = Modifier.fillMaxWidth()
+                .rowClickable(onClick = { onClick(item) }, onClickLabel = openLabel, onLongClick = { onLongClick(item) })
+                .then(if (unreadState != null) Modifier.semantics { stateDescription = unreadState } else Modifier)
+                .padding(start = Spacing.Md, top = Spacing.Md, end = Spacing.Md, bottom = Spacing.Md)
+                .testTag(MainInboxTestTags.thread(item.threadId)),
         ) {
             InboxAvatar(
                 label = item.displayName,
@@ -1115,19 +1222,17 @@ private fun ThreadRow(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-                        if (item.unreadCount > 0) {
-                            // M3 badge: a circle for one digit, growing into a pill for more.
+                        if (item.unreadCount > 1) {
+                            // M3 badge: default error colours, only when more than one message is unread.
                             Badge(
-                                containerColor = MaterialTheme.colorScheme.errorContainer,
-                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.padding(start = 8.dp).testTag(MainInboxTestTags.unreadBadge(item.threadId)),
+                                modifier = Modifier.padding(start = Spacing.Sm).testTag(MainInboxTestTags.unreadBadge(item.threadId)),
                             ) {
                                 Text(item.unreadCount.toString(), style = MaterialTheme.typography.labelSmallEmphasized)
                             }
                         }
                         SenderRuleIcons(item.rules)
                     }
-                    Text(formatInboxDate(item.date), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp))
+                    Text(formatDate(item.date), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = Spacing.Sm))
                 }
                 Text(
                     item.snippet,
@@ -1135,7 +1240,7 @@ private fun ThreadRow(
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 6.dp),
+                    modifier = Modifier.padding(top = Spacing.Sm),
                 )
             }
         }
@@ -1156,24 +1261,31 @@ private fun OtpList(
     rules: Map<Long, Set<SenderRule>>,
 ) {
     FollowNewItemsAtTop(state, items.firstOrNull()?.messageId)
-    LazyColumn(state = state, contentPadding = PaddingValues(top = 4.dp, bottom = 88.dp), modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+    val showSimBadge = rememberShowSimBadge()
+    val formatDate = rememberInboxDateFormatter()
+    LazyColumn(state = state, contentPadding = PaddingValues(top = Spacing.Xs, bottom = InboxListBottomPadding), modifier = Modifier.fillMaxSize().padding(horizontal = Spacing.Sm)) {
         itemsIndexed(items, key = { _, item -> item.messageId }) { index, item ->
           Column(Modifier.animateItem()) {
             val selected = item.messageId in selectedIds
+            val openLabel = stringResource(R.string.inbox_open_conversation)
+            val unreadState = if (item.isUnread) stringResource(R.string.inbox_state_unread) else null
+            val copyOtpLabel = stringResource(R.string.inbox_copy_otp)
             SelectableRowSurface(selected) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().combinedClickable(onClick = { onClick(item) }, onLongClick = { onLongClick(item) })
-                        .padding(12.dp).testTag(MainInboxTestTags.otp(item.messageId)),
+                    modifier = Modifier.fillMaxWidth()
+                        .rowClickable(onClick = { onClick(item) }, onClickLabel = openLabel, onLongClick = { onLongClick(item) })
+                        .then(if (unreadState != null) Modifier.semantics { stateDescription = unreadState } else Modifier)
+                        .padding(Spacing.Md).testTag(MainInboxTestTags.otp(item.messageId)),
                 ) {
                     InboxAvatar(
-                        item.contactName ?: item.address,
-                        item.contactPhotoUri,
-                        item.isUnread,
-                        selected,
-                        false,
-                        selectionMode || item.hasSavedContact,
-                        { onAvatarClick(item) },
-                        { onLongClick(item) },
+                        label = item.contactName ?: item.address,
+                        photoUri = item.contactPhotoUri,
+                        unread = item.isUnread,
+                        selected = selected,
+                        spam = false,
+                        enabled = selectionMode || item.hasSavedContact,
+                        onClick = { onAvatarClick(item) },
+                        onLongClick = { onLongClick(item) },
                     )
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1187,9 +1299,13 @@ private fun OtpList(
                                 )
                                 SenderRuleIcons(rules[item.threadId].orEmpty())
                             }
-                            Text(formatInboxDate(item.date), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp))
-                            if (item.simSlot != null || item.subscriptionId != null) {
-                                SimIndicator(item.simSlot, Modifier.padding(start = 4.dp))
+                            Text(formatDate(item.date), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = Spacing.Sm))
+                            if (showSimBadge && (item.simSlot != null || item.subscriptionId != null)) {
+                                SimIndicator(
+                                    item.simSlot,
+                                    Modifier.padding(start = Spacing.Xs),
+                                    description = item.simSlot?.let { stringResource(R.string.sim_badge, it) },
+                                )
                             }
                         }
                         Text(
@@ -1200,22 +1316,47 @@ private fun OtpList(
                             overflow = TextOverflow.Ellipsis,
                         )
                         if (item.otpCode.isNotBlank()) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.tertiaryContainer,
-                                shape = MaterialTheme.shapes.medium,
-                                // Clipped before the click so the ripple keeps the chip's shape
-                                modifier = Modifier.padding(top = 6.dp).clip(MaterialTheme.shapes.medium)
-                                    .clickable(enabled = !selectionMode) { onCopyOtp(item.otpCode.trim()) }
-                                    .testTag(MainInboxTestTags.otpCode(item.messageId)),
-                            ) {
-                                Text(
-                                    item.otpCode.trim(),
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    style = MaterialTheme.typography.titleMediumEmphasized,
-                                    letterSpacing = 2.sp, // digits read as a code, not a number
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                )
-                            }
+                            val code = item.otpCode.trim()
+                            val copyOtpDescription = stringResource(R.string.inbox_copy_otp_code, code)
+                            AssistChip(
+                                onClick = { onCopyOtp(code) },
+                                label = {
+                                    Text(
+                                        code,
+                                        style = MaterialTheme.typography.titleMediumEmphasized.copy(
+                                            fontFamily = GoogleSansCode,
+                                            fontFeatureSettings = "tnum",
+                                        ),
+                                        letterSpacing = OtpCodeLetterSpacing, // digits read as a code, not a number
+                                    )
+                                },
+                                modifier = Modifier
+                                    .padding(top = Spacing.Sm)
+                                    .testTag(MainInboxTestTags.otpCode(item.messageId))
+                                    .semantics {
+                                        role = Role.Button
+                                        contentDescription = copyOtpDescription
+                                        if (!selectionMode) {
+                                            semanticsOnClick(label = copyOtpLabel) {
+                                                onCopyOtp(code)
+                                                true
+                                            }
+                                        }
+                                    },
+                                enabled = !selectionMode,
+                                leadingIcon = {
+                                    Icon(
+                                        painterResource(R.drawable.ic_copy),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                                colors = AssistChipDefaults.assistChipColors(
+                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                    labelColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    leadingIconContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                ),
+                            )
                         }
                     }
                 }
@@ -1240,16 +1381,28 @@ private fun MessageList(
     onLongClick: ((SearchResultItem) -> Unit)? = null,
 ) {
     FollowNewItemsAtTop(state, items.firstOrNull()?.messageId)
-    LazyColumn(state = state, contentPadding = PaddingValues(top = 4.dp, bottom = 88.dp), modifier = modifier.padding(horizontal = 8.dp)) {
+    val showSimBadge = rememberShowSimBadge()
+    val formatDate = rememberInboxDateFormatter()
+    LazyColumn(state = state, contentPadding = PaddingValues(top = Spacing.Xs, bottom = InboxListBottomPadding), modifier = modifier.padding(horizontal = Spacing.Sm)) {
         itemsIndexed(items, key = { _, item -> item.messageId }) { _, item ->
             val selected = item.messageId in selectedIds
+            val openLabel = stringResource(R.string.inbox_open_conversation)
+            val unreadState = if (item.isUnread) stringResource(R.string.inbox_state_unread) else null
+            val highlight = MaterialTheme.colorScheme.primaryContainer
+            val senderName = item.senderDisplay ?: item.sender
             SelectableRowSurface(selected, Modifier.animateItem()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().combinedClickable(onClick = { onClick(item) }, onLongClick = onLongClick?.let { { it(item) } })
-                        .padding(12.dp).testTag(MainInboxTestTags.message(item.messageId)),
+                    modifier = Modifier.fillMaxWidth()
+                        .rowClickable(
+                            onClick = { onClick(item) },
+                            onClickLabel = openLabel,
+                            onLongClick = onLongClick?.let { long -> { long(item) } },
+                        )
+                        .then(if (unreadState != null) Modifier.semantics { stateDescription = unreadState } else Modifier)
+                        .padding(Spacing.Md).testTag(MainInboxTestTags.message(item.messageId)),
                 ) {
                     InboxAvatar(
-                        label = item.senderDisplay ?: item.sender,
+                        label = senderName,
                         photoUri = item.contactPhotoUri,
                         unread = item.isUnread,
                         selected = selected,
@@ -1263,7 +1416,7 @@ private fun MessageList(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    item.senderDisplay ?: item.sender,
+                                    highlightedText(senderName, query, highlight),
                                     style = if (item.isUnread) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.bodyLarge,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -1271,13 +1424,17 @@ private fun MessageList(
                                 )
                                 SenderRuleIcons(rules[item.threadId].orEmpty())
                             }
-                            Text(formatInboxDate(item.date), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp))
-                            if (item.simSlot != null || item.subscriptionId != null) {
-                                SimIndicator(item.simSlot, Modifier.padding(start = 4.dp))
+                            Text(formatDate(item.date), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = Spacing.Sm))
+                            if (showSimBadge && (item.simSlot != null || item.subscriptionId != null)) {
+                                SimIndicator(
+                                    item.simSlot,
+                                    Modifier.padding(start = Spacing.Xs),
+                                    description = item.simSlot?.let { stringResource(R.string.sim_badge, it) },
+                                )
                             }
                         }
                         Text(
-                            highlightedText(item.body, query, MaterialTheme.colorScheme.primaryContainer),
+                            highlightedText(item.body, query, highlight),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 2,
@@ -1297,7 +1454,7 @@ private fun MessagesTitle(firework: Boolean, flying: Boolean, onLaunch: (Offset)
         Text(
             stringResource(R.string.header_messages),
             style = MaterialTheme.typography.headlineMediumEmphasized,
-            modifier = Modifier.padding(start = 8.dp),
+            modifier = Modifier.padding(start = Spacing.Sm),
         )
         if (firework) FireworkButton(flying, onLaunch)
     }
@@ -1310,45 +1467,55 @@ internal fun InboxAvatar(
     unread: Boolean,
     selected: Boolean,
     spam: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    enabled: Boolean = true,
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     unreadModifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val (background, foreground) = remember(label) { AvatarColorResolver.resolve(context, label) }
-    val avatarDescription = stringResource(R.string.main_avatar)
+    val (background, foreground) = rememberAvatarColors(label)
     val spamDescription = stringResource(R.string.main_contains_spam)
-    Box(Modifier.padding(end = 12.dp).size(48.dp)) {
+    val openLabel = stringResource(R.string.inbox_avatar_open, label)
+    val clickAction = onClick?.takeIf { enabled }
+    Box(
+        Modifier
+            .padding(end = Spacing.Md)
+            .size(48.dp)
+            .then(if (unread) unreadModifier else Modifier),
+    ) {
         val selection by animateFloatAsState(if (selected) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "avatarSelection")
+        var avatarModifier = Modifier.graphicsLayer {
+            val shrink = 1f - 0.25f * selection.coerceIn(0f, 1f)
+            scaleX = shrink
+            scaleY = shrink
+            alpha = 1f - selection.coerceIn(0f, 1f)
+        }
+        if (clickAction != null) {
+            avatarModifier = avatarModifier
+                .rowClickable(onClick = clickAction, onClickLabel = openLabel, onLongClick = onLongClick)
+                .semantics { contentDescription = label }
+        } else {
+            // Decorative: the row already announces the sender, so hide the initial under it.
+            avatarModifier = avatarModifier.clearAndSetSemantics { }
+        }
         ContactAvatar(
             label,
             photoUri,
             48.dp,
-            Color(background),
-            Color(foreground),
-            modifier = Modifier
-                .graphicsLayer {
-                    val shrink = 1f - 0.25f * selection.coerceIn(0f, 1f)
-                    scaleX = shrink
-                    scaleY = shrink
-                    alpha = 1f - selection.coerceIn(0f, 1f)
-                }
-                .combinedClickable(onClick = { if (enabled) onClick() }, onLongClick = onLongClick)
-                .semantics { contentDescription = avatarDescription },
+            background,
+            foreground,
+            modifier = avatarModifier,
         )
-        if (unread) Box(Modifier.align(Alignment.TopEnd).padding(2.dp).size(10.dp).background(MaterialTheme.colorScheme.error, CircleShape).then(unreadModifier))
         if (spam) {
             Surface(
                 color = MaterialTheme.colorScheme.error,
                 shape = CircleShape,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .offset(y = 8.dp)
+                    .offset(y = Spacing.Sm)
                     .size(16.dp)
                     .semantics { contentDescription = spamDescription },
             ) {
-                Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = MaterialTheme.colorScheme.onError, modifier = Modifier.padding(2.5.dp))
+                Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = MaterialTheme.colorScheme.onError, modifier = Modifier.padding(Spacing.Xxs))
             }
         }
         SelectionCheck(selection, Modifier.align(Alignment.Center).size(48.dp))
@@ -1356,40 +1523,34 @@ internal fun InboxAvatar(
 }
 
 fun highlightedText(text: String, query: String, color: Color): AnnotatedString {
-    if (query.isBlank()) return AnnotatedString(text)
+    val ranges = FuzzySearch.highlightRanges(text, query)
+    if (ranges.isEmpty()) return AnnotatedString(text)
     return buildAnnotatedString {
         append(text)
-        var start = 0
-        while (true) {
-            val index = text.indexOf(query, start, ignoreCase = true)
-            if (index < 0) break
-            addStyle(SpanStyle(background = color), index, index + query.length)
-            start = index + 1
-        }
+        ranges.forEach { range -> addStyle(SpanStyle(background = color), range.first, range.last + 1) }
     }
 }
 
-fun formatInboxDate(timestamp: Long, nowMillis: Long = System.currentTimeMillis()): String {
-    val now = Calendar.getInstance().apply { timeInMillis = nowMillis }
-    val message = Calendar.getInstance().apply { timeInMillis = timestamp }
-    val hour = message.get(Calendar.HOUR).takeUnless { it == 0 } ?: 12
-    val time = String.format(Locale.US, "%d:%02d %s", hour, message.get(Calendar.MINUTE), if (message.get(Calendar.AM_PM) == Calendar.AM) "AM" else "PM")
-    if (sameDay(message, now)) return time
-    val yesterday = Calendar.getInstance().apply {
-        timeInMillis = nowMillis
-        add(Calendar.DAY_OF_YEAR, -1)
+fun formatInboxDate(
+    timestamp: Long,
+    nowMillis: Long = System.currentTimeMillis(),
+    is24Hour: Boolean = false,
+    locale: Locale = Locale.getDefault(),
+): String = DateFormats.inboxDate(timestamp, nowMillis, is24Hour, locale)
+
+/** Formats a row timestamp with the device's 24-hour setting, locale and localized "Yesterday". */
+@Composable
+private fun rememberInboxDateFormatter(): (Long) -> String {
+    val is24Hour = rememberIs24Hour()
+    val locale = rememberLocale()
+    val yesterdayLabel = stringResource(R.string.date_yesterday)
+    return remember(is24Hour, locale, yesterdayLabel) {
+        { timestamp -> DateFormats.inboxDate(timestamp, System.currentTimeMillis(), is24Hour, locale, yesterdayLabel = yesterdayLabel) }
     }
-    if (sameDay(message, yesterday)) return "Yesterday, $time"
-    val daysAgo = ((nowMillis - timestamp) / 86_400_000).toInt()
-    if (daysAgo < 7) return "${DAY_NAMES[message.get(Calendar.DAY_OF_WEEK) - 1]}, $time"
-    return "${message.get(Calendar.DAY_OF_MONTH)} ${MONTH_NAMES[message.get(Calendar.MONTH)]}, $time"
 }
 
-private fun sameDay(first: Calendar, second: Calendar) =
-    first.get(Calendar.YEAR) == second.get(Calendar.YEAR) && first.get(Calendar.DAY_OF_YEAR) == second.get(Calendar.DAY_OF_YEAR)
-
-private val DAY_NAMES = arrayOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
-private val MONTH_NAMES = arrayOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+private val InboxListBottomPadding = 112.dp
+private val OtpCodeLetterSpacing = 2.sp
 
 @Composable
 private fun EmptyPage(page: InboxPage, unreadOnly: Boolean) {

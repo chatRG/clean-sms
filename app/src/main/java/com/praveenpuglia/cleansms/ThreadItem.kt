@@ -19,9 +19,11 @@ data class ThreadItem(
     val addresses: List<String> = listOf(nameOrAddress),
     /** The business a grouped row shows ("HDFCBK") instead of one of its sender IDs. */
     val groupName: String? = null,
+    /** Friendly brand name for a business sender ("HDFC Bank"), shown instead of the raw header. */
+    val brandName: String? = null,
 ) {
     val displayName: String
-        get() = contactName ?: groupName ?: nameOrAddress
+        get() = contactName ?: brandName ?: groupName ?: nameOrAddress
     val hasUnread: Boolean
         get() = unreadCount > 0 || markedUnread
     val hasSavedContact: Boolean

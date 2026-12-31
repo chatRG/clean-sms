@@ -15,10 +15,12 @@ object SenderBrands {
     private const val TAG = "SenderBrands"
     /** Fictional brands for store screenshots; only the debug build ships this file. */
     private const val DEMO_MAP = "sender_brands_demo.tsv"
+    private const val NAMES_ASSET = "sender_brand_names.tsv"
     // "JD-HDFCBK-T": operator/circle, the registered header, then the TRAI suffix (P promotional,
     // S service, T transactional, G government; older messages have none)
     private val traiAddress = Regex("^[A-Za-z]{2}-([A-Za-z0-9]{1,6})(?:-([A-Za-z]))?$")
     @Volatile private var brandByHeader: Map<String, String>? = null
+    @Volatile private var nameByBrand: Map<String, String>? = null
 
     /**
      * Avatar image URI for [address] (e.g. "JD-HDFCBK-T"), or null when it isn't a known brand or
@@ -41,6 +43,15 @@ object SenderBrands {
         return map[header] ?: map["~${header.uppercase()}"]
     }
 
+    /**
+     * Friendly brand name for [address] (e.g. "HDFC Bank" for "JD-HDFCBK-T"), or null when the
+     * header isn't a known brand or is a demo brand (whose raw header is shown instead).
+     */
+    fun displayName(context: Context, address: String): String? {
+        val brand = brandFor(context, address) ?: return null
+        return loadNames(context)[brand]
+    }
+
     /** Middle part of a TRAI address, case preserved: "VM-IndiGo-S" -> "IndiGo". */
     fun headerOf(address: String): String? = traiAddress.matchEntire(address.trim())?.groupValues?.get(1)
 
@@ -53,6 +64,14 @@ object SenderBrands {
         brandByHeader?.let { return it }
         val map = read(context, "sender_brands.tsv", required = true) + read(context, DEMO_MAP, required = false)
         brandByHeader = map
+        return map
+    }
+
+    @Synchronized
+    private fun loadNames(context: Context): Map<String, String> {
+        nameByBrand?.let { return it }
+        val map = read(context, NAMES_ASSET, required = true)
+        nameByBrand = map
         return map
     }
 

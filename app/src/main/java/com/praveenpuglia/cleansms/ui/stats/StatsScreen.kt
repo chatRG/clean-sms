@@ -130,7 +130,7 @@ private fun StatsContent(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = Spacing.Page, top = Spacing.Lg, end = Spacing.Page, bottom = Spacing.Xxl),
+                contentPadding = PaddingValues(start = Spacing.Page, top = Spacing.Lg, end = Spacing.Page, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(Spacing.Xl),
             ) {
                 item { Totals(summary) }

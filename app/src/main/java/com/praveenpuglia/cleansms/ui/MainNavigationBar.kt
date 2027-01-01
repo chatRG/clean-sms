@@ -1,15 +1,21 @@
 package com.praveenpuglia.cleansms.ui
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarArrangement
 import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.praveenpuglia.cleansms.R
 
 enum class MainTab { MESSAGES, HIGHLIGHTS, STATS }
@@ -19,8 +25,15 @@ fun MainNavigationBar(
     selected: MainTab,
     onSelect: (MainTab) -> Unit,
     highlightsEnabled: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
-    ShortNavigationBar {
+    // A floating pill: centered destinations, no full-width bar, and a lifted container with a shadow.
+    ShortNavigationBar(
+        modifier = modifier.shadow(elevation = 8.dp, shape = CircleShape, clip = false),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        windowInsets = WindowInsets(0),
+        arrangement = ShortNavigationBarArrangement.Centered,
+    ) {
         ShortNavigationBarItem(
             selected = selected == MainTab.MESSAGES,
             onClick = { onSelect(MainTab.MESSAGES) },

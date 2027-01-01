@@ -416,7 +416,7 @@ fun InboxScreen(
                     visible = !selectionMode,
                     enter = scaleIn(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
                     exit = scaleOut(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
-                    modifier = Modifier.align(Alignment.BottomEnd),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 76.dp),
                 ) {
                     MediumFloatingActionButton(onClick = onNewMessage, modifier = Modifier.testTag(MainInboxTestTags.FAB)) {
                         Icon(
@@ -1549,7 +1549,7 @@ private fun rememberInboxDateFormatter(): (Long) -> String {
     }
 }
 
-private val InboxListBottomPadding = 112.dp
+private val InboxListBottomPadding = 188.dp
 private val OtpCodeLetterSpacing = 2.sp
 
 @Composable

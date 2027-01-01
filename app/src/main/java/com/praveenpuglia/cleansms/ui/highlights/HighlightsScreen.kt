@@ -110,7 +110,7 @@ fun HighlightsScreen(
         Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 modifier = Modifier.fillMaxHeight().widthIn(max = 640.dp).fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = Spacing.Page, vertical = Spacing.Lg),
+                contentPadding = PaddingValues(start = Spacing.Page, top = Spacing.Lg, end = Spacing.Page, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(Spacing.Lg),
             ) {
                 item { Header(onOpenSettings) }

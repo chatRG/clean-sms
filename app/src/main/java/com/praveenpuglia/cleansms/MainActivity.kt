@@ -33,8 +33,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -267,25 +270,33 @@ class MainActivity : AppCompatActivity() {
             inbox.consumeMessage(m.id)
         }
         val showNavigation = !inbox.searchMode && !inbox.selectionMode
+        val floatingNav = windowWidth == WindowWidth.COMPACT && showNavigation
         Scaffold(
             // Lets the baseline profile generator (UiAutomator) find composables by their test tags
             modifier = Modifier.semantics { testTagsAsResourceId = true },
             contentWindowInsets = WindowInsets(0),
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            bottomBar = {
-                if (windowWidth == WindowWidth.COMPACT && showNavigation) {
-                    MainNavigationBar(
-                        selected = mainTab,
-                        onSelect = ::selectTab,
-                        highlightsEnabled = highlightsEnabled,
-                    )
-                }
+            snackbarHost = {
+                SnackbarHost(
+                    snackbarHostState,
+                    // Keep snackbars clear of the floating pill (plus its bottom margin)
+                    modifier = if (floatingNav) Modifier.padding(bottom = 92.dp) else Modifier,
+                )
             },
         ) { padding ->
-            // The bar's height is consumed here, so the screens' insets padding doesn't add it again
             if (windowWidth == WindowWidth.COMPACT) {
                 Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
                     TabContent(windowWidth)
+                    if (showNavigation) {
+                        MainNavigationBar(
+                            selected = mainTab,
+                            onSelect = ::selectTab,
+                            highlightsEnabled = highlightsEnabled,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .windowInsetsPadding(WindowInsets.navigationBars)
+                                .padding(horizontal = 36.dp, vertical = 12.dp),
+                        )
+                    }
                 }
             } else {
                 Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {

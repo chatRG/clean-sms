@@ -101,6 +101,8 @@ import com.praveenpuglia.cleansms.ui.EmptyState
 import androidx.compose.material3.Badge
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
@@ -141,6 +143,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -301,10 +304,8 @@ fun InboxScreen(
 
     // Messages don't carry their sender's rules; their conversation does
     val rules = remember(allThreads) { allThreads.filter { it.rules.isNotEmpty() }.flatMap { thread -> thread.threadIds.map { it to thread.rules } }.toMap() }
-    val newYear = remember { newYearAround(LocalDate.now()) }
     // Only once there's a merged conversation to explain, and one tip at a time
     val groupNotice = showGroupNotice && !searchMode && !permissionRequired && remember(allThreads) { allThreads.any { it.threadIds.size > 1 } }
-    var rocketFrom by remember { mutableStateOf<Offset?>(null) } // while the New Year show runs
 
     Surface(color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
@@ -314,29 +315,47 @@ fun InboxScreen(
                     onQueryChange = onSearchQueryChange,
                     onClose = { onSearchModeChange(false) },
                 )
-            } else {
-                InboxHeader(
+                UnreadFilterChip(unreadOnly, onUnreadOnlyChange)
+            } else if (selectionMode) {
+                Surface(modifier = Modifier.testTag(MainInboxTestTags.HEADER)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = Spacing.Md, top = Spacing.Sm, end = Spacing.Md).heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SelectionHeader(
+                            selectionCount = selectedThreadIds.size + selectedMessageIds.size,
+                            onExitSelection = onExitSelection,
+                            title = {},
+                            actions = {},
+                        )
+                    }
+                }
+                InboxTabs(
                     pages = pages,
                     selectedPageIndex = selectedPageIndex,
-                    allThreads = allThreads,
+                    threads = allThreads,
                     otpMessages = otpMessages,
                     starredItems = starredItems,
                     unreadOnly = unreadOnly,
-                    selectionMode = selectionMode,
-                    selectionCount = selectedThreadIds.size + selectedMessageIds.size,
                     promoMuted = promoMuted,
                     onPageSelected = onPageSelected,
-                    onReorderPages = onReorderPages,
-                    onSearch = { onSearchModeChange(true) },
-                    onUnreadOnlyChange = onUnreadOnlyChange,
-                    onOpenTrash = onOpenTrash,
-                    onOpenBlocked = onOpenBlocked,
-                    onOpenSettings = onOpenSettings,
-                    onExitSelection = onExitSelection,
-                    title = {
-                        MessagesTitle(firework = newYear != null, flying = rocketFrom != null, onLaunch = { rocketFrom = it })
-                    },
+                    onReorder = onReorderPages,
                 )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            } else {
+                if (unreadOnly) UnreadFilterChip(unreadOnly, onUnreadOnlyChange)
+                InboxTabs(
+                    pages = pages,
+                    selectedPageIndex = selectedPageIndex,
+                    threads = allThreads,
+                    otpMessages = otpMessages,
+                    starredItems = starredItems,
+                    unreadOnly = unreadOnly,
+                    promoMuted = promoMuted,
+                    onPageSelected = onPageSelected,
+                    onReorder = onReorderPages,
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
 
             AnimatedVisibility(groupNotice && !selectionMode) {
@@ -400,20 +419,6 @@ fun InboxScreen(
 
         if (!permissionRequired && !searchMode) {
             Box(Modifier.fillMaxSize().safeDrawingPadding().padding(Spacing.Lg)) {
-                AnimatedVisibility(
-                    visible = !selectionMode,
-                    enter = scaleIn(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
-                    exit = scaleOut(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 76.dp),
-                ) {
-                    MediumFloatingActionButton(onClick = onNewMessage, modifier = Modifier.testTag(MainInboxTestTags.FAB)) {
-                        Icon(
-                            painterResource(R.drawable.ic_add),
-                            contentDescription = stringResource(R.string.main_new_message),
-                            modifier = Modifier.size(FloatingActionButtonDefaults.MediumIconSize),
-                        )
-                    }
-                }
                 val hasSelection = selectedThreadIds.size + selectedMessageIds.size > 0
                 SelectionToolbar(
                     visible = selectionMode,
@@ -437,7 +442,25 @@ fun InboxScreen(
                 }
             }
         }
-        rocketFrom?.let { from -> if (newYear != null) NewYearShow(newYear, from, onEnd = { rocketFrom = null }) }
+    }
+}
+
+@Composable
+private fun UnreadFilterChip(unreadOnly: Boolean, onUnreadOnlyChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = Spacing.Page, top = Spacing.Sm, end = Spacing.Page)) {
+        FilterChip(
+            selected = unreadOnly,
+            onClick = { onUnreadOnlyChange(!unreadOnly) },
+            label = { Text(stringResource(R.string.main_unread_only), style = MaterialTheme.typography.labelMedium) },
+            leadingIcon = {
+                Icon(
+                    painterResource(R.drawable.ic_mark_unread),
+                    contentDescription = null,
+                    modifier = Modifier.size(FilterChipDefaults.IconSize),
+                )
+            },
+            modifier = Modifier.testTag(MainInboxTestTags.UNREAD_CHIP),
+        )
     }
 }
 
@@ -517,111 +540,6 @@ private fun SearchHeader(query: String, onQueryChange: (String) -> Unit, onClose
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun InboxHeader(
-    pages: List<InboxPage>,
-    selectedPageIndex: Int,
-    allThreads: List<ThreadItem>,
-    otpMessages: List<OtpMessageItem>,
-    starredItems: List<SearchResultItem>,
-    unreadOnly: Boolean,
-    selectionMode: Boolean,
-    selectionCount: Int,
-    promoMuted: Boolean,
-    onPageSelected: (Int) -> Unit,
-    onReorderPages: (List<InboxPage>) -> Unit,
-    onSearch: () -> Unit,
-    onUnreadOnlyChange: (Boolean) -> Unit,
-    onOpenTrash: () -> Unit,
-    onOpenBlocked: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onExitSelection: () -> Unit,
-    title: @Composable () -> Unit,
-) {
-    var menuExpanded by remember { mutableStateOf(false) }
-    Surface(modifier = Modifier.testTag(MainInboxTestTags.HEADER)) {
-        Column {
-            // At least one icon button tall in both modes, so the tabs and list below never shift
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(start = Spacing.Md, top = Spacing.Lg, end = Spacing.Md).heightIn(min = 48.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SelectionHeader(
-                    selectionCount = if (selectionMode) selectionCount else 0,
-                    onExitSelection = onExitSelection,
-                    title = title,
-                ) {
-                    AppIconButton(
-                        onClick = onSearch,
-                        icon = painterResource(R.drawable.ic_search),
-                        contentDescription = stringResource(R.string.main_search),
-                        modifier = Modifier.testTag(MainInboxTestTags.SEARCH),
-                    )
-                    Box {
-                        AppIconButton(
-                            onClick = { menuExpanded = true },
-                            modifier = Modifier.testTag(MainInboxTestTags.MORE),
-                        ) {
-                            Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.main_more_options))
-                        }
-                        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.main_unread_only)) },
-                                leadingIcon = { Icon(painterResource(R.drawable.ic_mark_unread), contentDescription = null) },
-                                onClick = {
-                                    menuExpanded = false
-                                    onUnreadOnlyChange(!unreadOnly)
-                                },
-                                trailingIcon = {
-                                    if (unreadOnly) Icon(painterResource(R.drawable.ic_check), contentDescription = null)
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.trash_title)) },
-                                leadingIcon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
-                                onClick = {
-                                    menuExpanded = false
-                                    onOpenTrash()
-                                },
-                                modifier = Modifier.testTag(MainInboxTestTags.TRASH),
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.blocked_title)) },
-                                leadingIcon = { Icon(painterResource(R.drawable.ic_block), contentDescription = null) },
-                                onClick = {
-                                    menuExpanded = false
-                                    onOpenBlocked()
-                                },
-                                modifier = Modifier.testTag(MainInboxTestTags.BLOCKED),
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.settings_title)) },
-                                leadingIcon = { Icon(painterResource(R.drawable.ic_settings), contentDescription = null) },
-                                onClick = {
-                                    menuExpanded = false
-                                    onOpenSettings()
-                                },
-                                trailingIcon = { if (WhatsNew.unseen) NewDot() },
-                            )
-                        }
-                    }
-                }
-            }
-            if (unreadOnly) {
-                InputChip(
-                    selected = true,
-                    onClick = { onUnreadOnlyChange(false) },
-                    label = { Text(stringResource(R.string.main_unread), style = MaterialTheme.typography.labelMedium) },
-                    trailingIcon = { Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.main_clear_unread), modifier = Modifier.size(InputChipDefaults.IconSize)) },
-                    modifier = Modifier.padding(start = Spacing.Page, top = Spacing.Sm).testTag(MainInboxTestTags.UNREAD_CHIP),
-                )
-            }
-            InboxTabs(pages, selectedPageIndex, allThreads, otpMessages, starredItems, unreadOnly, promoMuted, onPageSelected, onReorderPages)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }
@@ -939,7 +857,12 @@ private fun InboxTabs(
                                     )
                                 }
                                 Box {
-                                    Text(pageLabel(page), modifier = Modifier.padding(end = Spacing.Sm))
+                                    Text(
+                                        pageLabel(page),
+                                        color = if (page == selectedPage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = if (page == selectedPage) FontWeight.SemiBold else FontWeight.Medium,
+                                        modifier = Modifier.padding(end = Spacing.Sm),
+                                    )
                                     if (unread && page != selectedPage) {
                                         Box(
                                             Modifier
@@ -1396,19 +1319,6 @@ private fun MessageList(
                 }
             }
         }
-    }
-}
-
-/** "Messages", and around New Year's Eve a firework to set off. */
-@Composable
-private fun MessagesTitle(firework: Boolean, flying: Boolean, onLaunch: (Offset) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(R.string.header_messages),
-            style = MaterialTheme.typography.headlineMediumEmphasized,
-            modifier = Modifier.padding(start = Spacing.Sm),
-        )
-        if (firework) FireworkButton(flying, onLaunch)
     }
 }
 

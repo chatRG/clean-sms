@@ -243,6 +243,7 @@ private fun SettingsActivity.showSettingsContent(section: SettingsSection?) {
                     onPrivacyClick = { openUrl("https://clean-sms.praveenpuglia.com/privacy-policy") },
                     onOpenTrash = { startActivity(TrashActivity.intent(this)) },
                     onOpenBlocked = { startActivity(BlockedActivity.intent(this)) },
+                    onOpenStats = { startActivity(Intent(this, StatsActivity::class.java)) },
                 )
             }
         }
@@ -264,6 +265,7 @@ object SettingsTestTags {
     const val OTP_AUTO_DELETE_EXISTING = "settings_otp_auto_delete_existing"
     const val TRASH = "settings_trash"
     const val BLOCKED = "settings_blocked"
+    const val STATS = "settings_stats"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -298,6 +300,7 @@ private fun SettingsScreen(
     onPrivacyClick: () -> Unit,
     onOpenTrash: () -> Unit,
     onOpenBlocked: () -> Unit,
+    onOpenStats: () -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -385,6 +388,14 @@ private fun SettingsScreen(
                                 summary = stringResource(R.string.exp_secondary_settings_summary_blocked),
                                 testTag = SettingsTestTags.BLOCKED,
                                 onClick = onOpenBlocked,
+                            )
+                            SettingsRowDivider()
+                            SettingsActivityMenuRow(
+                                icon = R.drawable.ic_bar_chart,
+                                title = stringResource(R.string.stats_title),
+                                summary = stringResource(R.string.stats_private_note),
+                                testTag = SettingsTestTags.STATS,
+                                onClick = onOpenStats,
                             )
                         }
                         SettingsLabel(stringResource(R.string.settings_group_data), topPadding = Spacing.Xl)

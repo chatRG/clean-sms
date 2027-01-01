@@ -9,8 +9,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -34,18 +37,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.praveenpuglia.cleansms.R
 
-enum class MainTab { MESSAGES, HIGHLIGHTS, STATS }
+enum class MainTab { MESSAGES, HIGHLIGHTS }
 
 /**
  * M3 Expressive floating navigation pill: a compact, content-hugging capsule with a soft shadow.
- * Each destination stacks its icon over its label, and the selected one sits in a tonal capsule
- * that wraps both.
+ * Every destination stacks its icon over its label, the selected one sits in a tonal capsule that
+ * wraps both, and Search / Settings live here instead of a top app bar.
  */
 @Composable
 fun MainNavigationBar(
     selected: MainTab,
     onSelect: (MainTab) -> Unit,
     highlightsEnabled: Boolean = true,
+    searchSelected: Boolean = false,
+    onSearch: () -> Unit = {},
+    onSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -57,29 +63,35 @@ fun MainNavigationBar(
         shadowElevation = 6.dp,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             NavPillItem(
-                selected = selected == MainTab.MESSAGES,
+                selected = !searchSelected && selected == MainTab.MESSAGES,
                 onClick = { onSelect(MainTab.MESSAGES) },
                 label = stringResource(R.string.nav_messages),
                 iconRes = if (selected == MainTab.MESSAGES) R.drawable.ic_chat_filled else R.drawable.ic_chat,
             )
             if (highlightsEnabled) {
                 NavPillItem(
-                    selected = selected == MainTab.HIGHLIGHTS,
+                    selected = !searchSelected && selected == MainTab.HIGHLIGHTS,
                     onClick = { onSelect(MainTab.HIGHLIGHTS) },
                     label = stringResource(R.string.nav_highlights),
                     iconRes = if (selected == MainTab.HIGHLIGHTS) R.drawable.ic_lightbulb_filled else R.drawable.ic_lightbulb,
                 )
             }
             NavPillItem(
-                selected = selected == MainTab.STATS,
-                onClick = { onSelect(MainTab.STATS) },
-                label = stringResource(R.string.nav_stats),
-                iconRes = R.drawable.ic_bar_chart,
+                selected = searchSelected,
+                onClick = onSearch,
+                label = stringResource(R.string.nav_search),
+                iconRes = R.drawable.ic_search,
+            )
+            NavPillItem(
+                selected = false,
+                onClick = onSettings,
+                label = stringResource(R.string.settings_title),
+                iconRes = R.drawable.ic_settings,
             )
         }
     }
@@ -98,7 +110,7 @@ private fun NavPillItem(
         label = "navItemContainer",
     )
     val content by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "navItemContent",
     )
@@ -114,22 +126,45 @@ private fun NavPillItem(
                     role = Role.Tab,
                     onClick = onClick,
                 )
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 7.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(
                 painterResource(iconRes),
                 contentDescription = null,
-                modifier = Modifier.height(24.dp),
+                modifier = Modifier.height(22.dp),
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1,
             )
         }
+    }
+}
+
+/** The compose action, floating beside the navigation pill as its own circular button. */
+@Composable
+fun ComposeFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    FloatingActionButton(
+        onClick = onClick,
+        modifier = modifier.size(56.dp),
+        shape = CircleShape,
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        elevation = FloatingActionButtonDefaults.elevation(
+            defaultElevation = 6.dp,
+            pressedElevation = 8.dp,
+            focusedElevation = 6.dp,
+            hoveredElevation = 8.dp,
+        ),
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_add),
+            contentDescription = stringResource(R.string.main_new_message),
+        )
     }
 }
 
@@ -138,28 +173,37 @@ fun MainNavigationRail(
     selected: MainTab,
     onSelect: (MainTab) -> Unit,
     highlightsEnabled: Boolean = true,
+    searchSelected: Boolean = false,
+    onSearch: () -> Unit = {},
+    onSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     NavigationRail(modifier = modifier) {
         NavigationRailItem(
-            selected = selected == MainTab.MESSAGES,
+            selected = !searchSelected && selected == MainTab.MESSAGES,
             onClick = { onSelect(MainTab.MESSAGES) },
             icon = { MessagesIcon(selected) },
             label = { Text(stringResource(R.string.nav_messages)) },
         )
         if (highlightsEnabled) {
             NavigationRailItem(
-                selected = selected == MainTab.HIGHLIGHTS,
+                selected = !searchSelected && selected == MainTab.HIGHLIGHTS,
                 onClick = { onSelect(MainTab.HIGHLIGHTS) },
                 icon = { HighlightsIcon(selected) },
                 label = { Text(stringResource(R.string.nav_highlights)) },
             )
         }
         NavigationRailItem(
-            selected = selected == MainTab.STATS,
-            onClick = { onSelect(MainTab.STATS) },
-            icon = { StatsIcon() },
-            label = { Text(stringResource(R.string.nav_stats)) },
+            selected = searchSelected,
+            onClick = onSearch,
+            icon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+            label = { Text(stringResource(R.string.nav_search)) },
+        )
+        NavigationRailItem(
+            selected = false,
+            onClick = onSettings,
+            icon = { Icon(painterResource(R.drawable.ic_settings), contentDescription = null) },
+            label = { Text(stringResource(R.string.settings_title)) },
         )
     }
 }
@@ -180,10 +224,3 @@ private fun HighlightsIcon(selected: MainTab) {
     )
 }
 
-@Composable
-private fun StatsIcon() {
-    Icon(
-        painterResource(R.drawable.ic_bar_chart),
-        contentDescription = null,
-    )
-}

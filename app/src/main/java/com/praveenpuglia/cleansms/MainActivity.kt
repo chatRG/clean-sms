@@ -27,6 +27,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import android.provider.ContactsContract
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -45,12 +46,14 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import com.praveenpuglia.cleansms.highlights.AmountPrivacy
 import com.praveenpuglia.cleansms.highlights.HighlightsViewModel
+import com.praveenpuglia.cleansms.ui.ComposeFab
 import com.praveenpuglia.cleansms.ui.MainNavigationBar
 import com.praveenpuglia.cleansms.ui.MainNavigationRail
 import com.praveenpuglia.cleansms.ui.MainTab
@@ -59,10 +62,9 @@ import com.praveenpuglia.cleansms.ui.adaptive.WindowWidth
 import com.praveenpuglia.cleansms.ui.adaptive.rememberWindowWidth
 import com.praveenpuglia.cleansms.ui.highlights.HighlightsScreen
 import com.praveenpuglia.cleansms.ui.inbox.InboxScreen
+import com.praveenpuglia.cleansms.ui.inbox.MainInboxTestTags
 import com.praveenpuglia.cleansms.ui.onboarding.OnboardingScreen
 import com.praveenpuglia.cleansms.ui.onboarding.OnboardingUiState
-import com.praveenpuglia.cleansms.ui.stats.StatsMessageRecord
-import com.praveenpuglia.cleansms.ui.stats.StatsScreen
 import com.praveenpuglia.cleansms.ui.theme.CleanSmsTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -74,13 +76,10 @@ class MainActivity : AppCompatActivity() {
     private val highlights: HighlightsViewModel by viewModels()
     private val snackbarHostState = SnackbarHostState()
     private var mainTab by mutableStateOf(MainTab.MESSAGES)
-    private var statsRecords by mutableStateOf<List<StatsMessageRecord>?>(null)
-    private var statsLoadFailed by mutableStateOf(false)
     private val reloadFromObserver = Runnable {
         inbox.reload()
         when (mainTab) {
             MainTab.HIGHLIGHTS -> highlights.reload()
-            MainTab.STATS -> loadStats()
             MainTab.MESSAGES -> Unit
         }
     }
@@ -178,11 +177,8 @@ class MainActivity : AppCompatActivity() {
             inbox.reload()
             when (mainTab) {
                 MainTab.HIGHLIGHTS -> highlights.reload()
-                MainTab.STATS -> loadStats()
                 MainTab.MESSAGES -> Unit
             }
-        } else if (mainTab == MainTab.STATS) {
-            loadStats()
         }
         promoMuted = !AppSettings.getPromoNotificationsEnabled(this)
     }
@@ -267,7 +263,7 @@ class MainActivity : AppCompatActivity() {
             }
             inbox.consumeMessage(m.id)
         }
-        val showNavigation = !inbox.searchMode && !inbox.selectionMode
+        val showNavigation = !inbox.selectionMode
         val floatingNav = windowWidth == WindowWidth.COMPACT && showNavigation
         Scaffold(
             // Lets the baseline profile generator (UiAutomator) find composables by their test tags
@@ -285,15 +281,27 @@ class MainActivity : AppCompatActivity() {
                 Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
                     TabContent(windowWidth)
                     if (showNavigation) {
-                        MainNavigationBar(
-                            selected = mainTab,
-                            onSelect = ::selectTab,
-                            highlightsEnabled = highlightsEnabled,
+                        Row(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .windowInsetsPadding(WindowInsets.navigationBars)
-                                .padding(bottom = 12.dp),
-                        )
+                                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            MainNavigationBar(
+                                selected = mainTab,
+                                onSelect = ::selectTab,
+                                highlightsEnabled = highlightsEnabled,
+                                searchSelected = inbox.searchMode,
+                                onSearch = ::openSearch,
+                                onSettings = ::openSettings,
+                            )
+                            ComposeFab(
+                                onClick = { startActivity(Intent(this@MainActivity, NewMessageActivity::class.java)) },
+                                modifier = Modifier.testTag(MainInboxTestTags.FAB),
+                            )
+                        }
                     }
                 }
             } else {
@@ -303,6 +311,9 @@ class MainActivity : AppCompatActivity() {
                             selected = mainTab,
                             onSelect = ::selectTab,
                             highlightsEnabled = highlightsEnabled,
+                            searchSelected = inbox.searchMode,
+                            onSearch = ::openSearch,
+                            onSettings = ::openSettings,
                         )
                     }
                     Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -337,11 +348,6 @@ class MainActivity : AppCompatActivity() {
                 onOpenEntry = { highlights.openSource(it, ::startActivity) },
                 onOpenSettings = { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) },
             )
-            MainTab.STATS -> StatsScreen(
-                records = statsRecords,
-                loadFailed = statsLoadFailed,
-                onBack = null,
-            )
         }
     }
 
@@ -370,7 +376,7 @@ class MainActivity : AppCompatActivity() {
             onSearchModeChange = { enabled -> if (enabled) inbox.enterSearchMode() else inbox.exitSearchMode() },
             onSearchQueryChange = inbox::updateSearchQuery,
             onUnreadOnlyChange = inbox::setUnreadFilter,
-            onOpenStats = { startActivity(Intent(this, StatsActivity::class.java)) },
+            onOpenStats = {},
             onOpenBlocked = { startActivity(Intent(this, BlockedActivity::class.java)) },
             selectedSenderRules = inbox.selectedSenderRules,
             onSenderRule = inbox::setRuleForSelection,
@@ -405,39 +411,29 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    private fun openSettings() {
+        startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+    }
+
+    private fun openSearch() {
+        if (inbox.searchMode) return
+        mainTab = MainTab.MESSAGES
+        inbox.enterSearchMode()
+    }
+
     private fun selectTab(tab: MainTab) {
+        if (inbox.searchMode) inbox.exitSearchMode()
         if (tab == mainTab) {
             when (tab) {
                 MainTab.MESSAGES -> inbox.selectPage(inbox.selectedPageIndex)
                 MainTab.HIGHLIGHTS -> if (hasReadPermission()) highlights.reload()
-                MainTab.STATS -> loadStats()
             }
             return
         }
         mainTab = tab
         when (tab) {
             MainTab.HIGHLIGHTS -> if (hasReadPermission()) highlights.reload()
-            MainTab.STATS -> loadStats()
             MainTab.MESSAGES -> Unit
-        }
-    }
-
-    private fun loadStats() {
-        if (!hasReadPermission()) {
-            statsLoadFailed = true
-            return
-        }
-        statsLoadFailed = false
-        lifecycleScope.launch {
-            try {
-                statsRecords = withContext(Dispatchers.IO) { queryStatsRecords(this@MainActivity) }
-            } catch (error: SecurityException) {
-                Log.w("MainActivity", "SMS permission was revoked while loading stats")
-                statsLoadFailed = true
-            } catch (error: RuntimeException) {
-                Log.w("MainActivity", "Unable to load SMS stats", error)
-                statsLoadFailed = true
-            }
         }
     }
 

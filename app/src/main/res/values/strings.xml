@@ -121,6 +121,7 @@
     <string name="settings_privacy">Privacy policy</string>
     <!-- Highlights (experimental) -->
     <string name="nav_messages">Messages</string>
+    <string name="nav_search">Search</string>
     <string name="nav_highlights">Highlights</string>
     <string name="highlights_experimental">Experimental</string>
     <string name="whats_new">What\'s new</string>

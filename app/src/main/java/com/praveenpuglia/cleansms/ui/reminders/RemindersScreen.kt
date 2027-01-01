@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.praveenpuglia.cleansms.R
@@ -78,15 +79,10 @@ import java.util.Locale
 
 /** Test anchors for the Reminders screen. */
 object RemindersTestTags {
-    const val TABS = "reminders_tabs"
-    const val TAB_UPCOMING = "reminders_tab_upcoming"
-    const val TAB_DONE = "reminders_tab_done"
     const val DATE_STRIP = "reminders_date_strip"
     const val LIST = "reminders_list"
     fun day(date: LocalDate) = "reminders_day_$date"
 }
-
-private enum class ReminderTab { UPCOMING, DONE }
 
 private sealed interface StripEntry {
     data class MonthMark(val month: Month) : StripEntry
@@ -119,34 +115,27 @@ fun RemindersScreen(
     val locale = rememberLocale()
     val zone = remember { ZoneId.systemDefault() }
     val today = remember { LocalDate.now(zone) }
-    var tabName by rememberSaveable { mutableStateOf(ReminderTab.UPCOMING.name) }
-    val selectedTab = ReminderTab.valueOf(tabName)
     var selectedDateIso by rememberSaveable { mutableStateOf(today.toString()) }
     val selectedDate = LocalDate.parse(selectedDateIso)
     var scrollRequest by remember { mutableIntStateOf(0) }
     val listState = rememberLazyListState()
 
-    val upcoming = remember(reminders, doneIds) {
+    val ordered = remember(reminders) {
         reminders.orEmpty()
-            .filter { it.id !in doneIds }
             .sortedWith(compareBy<Reminder> { it.dueAt }.thenBy { it.title.lowercase() })
     }
-    val done = remember(reminders, doneIds) {
-        reminders.orEmpty()
-            .filter { it.id in doneIds }
-            .sortedWith(compareByDescending<Reminder> { it.dueAt }.thenBy { it.title.lowercase() })
-    }
-    val upcomingByDate = remember(upcoming, zone) { upcoming.groupBy { dateOf(it.dueAt, zone) } }
-    val doneByDate = remember(done, zone) { done.groupBy { dateOf(it.dueAt, zone) } }
-    val eventCounts = remember(upcomingByDate) { upcomingByDate.mapValues { it.value.size } }
+    val active = remember(ordered, doneIds) { ordered.filter { it.id !in doneIds } }
+    val groupsByDate = remember(ordered, zone) { ordered.groupBy { dateOf(it.dueAt, zone) } }
+    val activeByDate = remember(active, zone) { active.groupBy { dateOf(it.dueAt, zone) } }
+    val eventCounts = remember(activeByDate) { activeByDate.mapValues { it.value.size } }
 
-    val lastDue = upcomingByDate.keys.maxOrNull()?.takeIf { it > today } ?: today
+    val lastDue = activeByDate.keys.maxOrNull()?.takeIf { it > today } ?: today
     val span = ChronoUnit.DAYS.between(today, lastDue).coerceIn(0L, 30L).toInt().coerceAtLeast(13)
     val stripDays = remember(today, span) { (0..span).map { today.plusDays(it.toLong()) } }
 
     LaunchedEffect(scrollRequest) {
-        if (scrollRequest > 0 && selectedTab == ReminderTab.UPCOMING) {
-            val dates = upcomingByDate.keys.sorted()
+        if (scrollRequest > 0) {
+            val dates = groupsByDate.keys.sorted()
             val target = dates.indexOfFirst { !it.isBefore(selectedDate) }
             if (target >= 0) listState.animateScrollToItem(target)
             else if (dates.isNotEmpty()) listState.animateScrollToItem(dates.lastIndex)
@@ -163,11 +152,6 @@ fun RemindersScreen(
                         .padding(start = Spacing.Page, end = Spacing.Page, top = Spacing.Lg)
                         .semantics { heading() },
                 )
-                Spacer(Modifier.height(Spacing.Lg))
-                ReminderTabRow(
-                    selected = selectedTab,
-                    onSelect = { tabName = it.name },
-                )
                 Spacer(Modifier.height(Spacing.Sm))
 
                 when {
@@ -181,7 +165,7 @@ fun RemindersScreen(
                     reminders == null -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Loading()
                     }
-                    selectedTab == ReminderTab.UPCOMING && upcoming.isEmpty() -> Box(
+                    ordered.isEmpty() -> Box(
                         Modifier.weight(1f).fillMaxWidth().padding(bottom = 72.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -191,35 +175,21 @@ fun RemindersScreen(
                             stringResource(R.string.reminders_empty_body),
                         )
                     }
-                    selectedTab == ReminderTab.DONE && done.isEmpty() -> Box(
-                        Modifier.weight(1f).fillMaxWidth().padding(bottom = 72.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        EmptyState(
-                            R.drawable.ic_check,
-                            stringResource(R.string.reminders_done_empty_title),
-                            stringResource(R.string.reminders_done_empty_body),
-                        )
-                    }
                     else -> {
-                        val groups = if (selectedTab == ReminderTab.UPCOMING) upcomingByDate else doneByDate
-                        val dates = if (selectedTab == ReminderTab.UPCOMING) groups.keys.sorted() else groups.keys.sortedDescending()
-                        if (selectedTab == ReminderTab.UPCOMING) {
-                            DateStrip(
-                                days = stripDays,
-                                selected = selectedDate,
-                                eventCounts = eventCounts,
-                                locale = locale,
-                                onSelect = { date ->
-                                    selectedDateIso = date.toString()
-                                    scrollRequest++
-                                },
-                            )
-                        }
+                        val dates = groupsByDate.keys.sorted()
+                        DateStrip(
+                            days = stripDays,
+                            selected = selectedDate,
+                            eventCounts = eventCounts,
+                            locale = locale,
+                            onSelect = { date ->
+                                selectedDateIso = date.toString()
+                                scrollRequest++
+                            },
+                        )
                         SummaryRow(
-                            count = if (selectedTab == ReminderTab.UPCOMING) upcoming.size else done.size,
-                            done = selectedTab == ReminderTab.DONE,
-                            totalPaise = if (selectedTab == ReminderTab.UPCOMING) upcoming.sumOf { it.amountPaise ?: 0L } else 0L,
+                            count = active.size,
+                            totalPaise = active.sumOf { it.amountPaise ?: 0L },
                         )
                         LazyColumn(
                             state = listState,
@@ -232,71 +202,19 @@ fun RemindersScreen(
                             ),
                             verticalArrangement = Arrangement.spacedBy(Spacing.Lg),
                         ) {
-                            itemsIndexed(dates, key = { _, date -> "${selectedTab.name}-$date" }) { _, date ->
+                            itemsIndexed(dates, key = { _, date -> "date-$date" }) { _, date ->
                                 DateGroup(
                                     date = date,
                                     today = today,
                                     locale = locale,
-                                    done = selectedTab == ReminderTab.DONE,
-                                    items = groups.getValue(date),
+                                    doneIds = doneIds,
+                                    items = groupsByDate.getValue(date),
                                     onToggleDone = onToggleDone,
                                     onOpenReminder = onOpenReminder,
                                 )
                             }
                         }
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReminderTabRow(selected: ReminderTab, onSelect: (ReminderTab) -> Unit) {
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.Page)
-            .height(48.dp)
-            .testTag(RemindersTestTags.TABS),
-    ) {
-        Row(Modifier.fillMaxSize().padding(4.dp).selectableGroup()) {
-            ReminderTab.entries.forEach { tab ->
-                val isSelected = tab == selected
-                val upcoming = tab == ReminderTab.UPCOMING
-                val background by animateColorAsState(
-                    targetValue = if (isSelected) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent,
-                    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                    label = "reminderTabBackground",
-                )
-                val foreground by animateColorAsState(
-                    targetValue = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                    label = "reminderTabForeground",
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxSize()
-                        .clip(CircleShape)
-                        .background(background)
-                        .selectable(
-                            selected = isSelected,
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(bounded = true),
-                            role = Role.Tab,
-                            onClick = { onSelect(tab) },
-                        )
-                        .testTag(if (upcoming) RemindersTestTags.TAB_UPCOMING else RemindersTestTags.TAB_DONE),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        stringResource(if (upcoming) R.string.reminders_tab_upcoming else R.string.reminders_tab_done),
-                        style = MaterialTheme.typography.titleSmallEmphasized,
-                        color = foreground,
-                    )
                 }
             }
         }
@@ -423,18 +341,18 @@ private fun DayChip(
 }
 
 @Composable
-private fun SummaryRow(count: Int, done: Boolean, totalPaise: Long) {
+private fun SummaryRow(count: Int, totalPaise: Long) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = Spacing.Page, end = Spacing.Page, top = Spacing.Md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            pluralStringResource(if (done) R.plurals.reminders_done_count else R.plurals.reminders_count, count, count),
+            pluralStringResource(R.plurals.reminders_count, count, count),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
-        if (!done && totalPaise > 0) {
+        if (totalPaise > 0) {
             val total = formatRupees(totalPaise)
             val spokenTotal = stringResource(R.string.reminders_total_content_description, total)
             Text(
@@ -452,13 +370,14 @@ private fun DateGroup(
     date: LocalDate,
     today: LocalDate,
     locale: Locale,
-    done: Boolean,
+    doneIds: Set<String>,
     items: List<Reminder>,
     onToggleDone: (Reminder) -> Unit,
     onOpenReminder: (Reminder) -> Unit,
 ) {
-    val overdue = !done && date < today
-    val isToday = !done && date == today
+    val hasActive = items.any { it.id !in doneIds }
+    val overdue = hasActive && date < today
+    val isToday = hasActive && date == today
     val accent = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     val dayLabel = when {
         overdue -> stringResource(R.string.reminders_overdue)
@@ -493,7 +412,7 @@ private fun DateGroup(
             items.forEach { reminder ->
                 ReminderCard(
                     reminder = reminder,
-                    done = done,
+                    done = reminder.id in doneIds,
                     onToggleDone = onToggleDone,
                     onOpenReminder = onOpenReminder,
                 )
@@ -512,10 +431,13 @@ private fun ReminderCard(
     val openLabel = stringResource(R.string.reminders_open_content_description, reminder.title)
     val shape = MaterialTheme.shapes.large
     val (container, content, icon) = reminderVisuals(reminder.kind)
+    val tileColor = if (done) MaterialTheme.colorScheme.surfaceContainerHigh else container
+    val tileContent = if (done) MaterialTheme.colorScheme.onSurfaceVariant else content
+    val ink = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        color = if (done) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (done) 0.3f else 0.55f)),
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
@@ -524,13 +446,13 @@ private fun ReminderCard(
         Column(Modifier.padding(Spacing.Lg)) {
             Row(verticalAlignment = Alignment.Top) {
                 Box(
-                    Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(container),
+                    Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(tileColor),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         painterResource(icon),
                         contentDescription = null,
-                        tint = content,
+                        tint = tileContent,
                         modifier = Modifier.size(24.dp),
                     )
                 }
@@ -540,6 +462,8 @@ private fun ReminderCard(
                         Text(
                             reminder.title,
                             style = MaterialTheme.typography.titleMediumEmphasized,
+                            color = ink,
+                            textDecoration = if (done) TextDecoration.LineThrough else null,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
@@ -549,6 +473,7 @@ private fun ReminderCard(
                             Text(
                                 formatRupees(amount),
                                 style = MaterialTheme.typography.titleMediumEmphasized.tabular(),
+                                color = ink,
                                 maxLines = 1,
                             )
                         }
@@ -556,7 +481,7 @@ private fun ReminderCard(
                     Text(
                         reminder.detail,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (done) 0.75f else 1f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp),

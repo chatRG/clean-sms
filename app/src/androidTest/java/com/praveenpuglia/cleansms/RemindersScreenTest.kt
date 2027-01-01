@@ -68,7 +68,6 @@ class RemindersScreenTest {
         }
 
         composeRule.onNodeWithText("Reminders").assertIsDisplayed()
-        composeRule.onNodeWithText("Upcoming").assertIsDisplayed()
         composeRule.onNodeWithText("₹14,799", substring = true).assertIsDisplayed()
         composeRule.onNodeWithTag(RemindersTestTags.day(LocalDate.now(zone))).performClick()
         composeRule.onAllNodesWithText("Mark as done").onFirst().performClick()
@@ -78,7 +77,7 @@ class RemindersScreenTest {
     }
 
     @Test
-    fun emptyUpcomingAndDoneHaveEmptyStates() {
+    fun emptyRemindersShowEmptyState() {
         composeRule.setContent {
             CleanSmsTheme {
                 RemindersScreen(
@@ -91,12 +90,10 @@ class RemindersScreenTest {
             }
         }
         composeRule.onNodeWithText("No reminders yet").assertIsDisplayed()
-        composeRule.onNodeWithTag(RemindersTestTags.TAB_DONE).performClick()
-        composeRule.onNodeWithText("Nothing done yet").assertIsDisplayed()
     }
 
     @Test
-    fun doneTabShowsRestoreAction() {
+    fun doneReminderShowsRestoreActionInline() {
         val items = listOf(reminder("pay", ReminderKind.PAYMENT, 0, 1479900))
         var toggled: Reminder? = null
         composeRule.setContent {
@@ -110,8 +107,8 @@ class RemindersScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithTag(RemindersTestTags.TAB_DONE).performClick()
-        composeRule.onNodeWithText("Restore").performClick()
+        composeRule.onNodeWithText("Restore").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Mark as done").assertDoesNotExist()
         composeRule.runOnIdle { assertEquals("pay", toggled?.id) }
     }
 }

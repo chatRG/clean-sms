@@ -93,26 +93,6 @@ class PhaseZeroUiRegressionTest {
     }
 
     @Test
-    fun highlightsCanBeSwitchedOffInSettings() {
-        ensureSetUpAsDefault()
-        prefs.edit().putBoolean("onboarding_completed", true).commit()
-        val tag = SettingsTestTags.feature(ExperimentalFeature.HIGHLIGHTS)
-        try {
-            ActivityScenario.launch(MainActivity::class.java).use { composeRule.onNodeWithText("Highlights").assertIsDisplayed() }
-            ActivityScenario.launch<SettingsActivity>(SettingsActivity.intent(context, SettingsSection.EXPERIMENTAL)).use {
-                composeRule.onNodeWithTag(tag).performScrollTo().assertIsOn().performClick()
-                composeRule.onNodeWithTag(tag).assertIsOff()
-            }
-            ActivityScenario.launch(MainActivity::class.java).use {
-                composeRule.onNodeWithTag(MainInboxTestTags.TABS).assertIsDisplayed()
-                composeRule.onNodeWithText("Highlights").assertDoesNotExist()
-            }
-        } finally {
-            AppSettings.setFeatureEnabled(context, ExperimentalFeature.HIGHLIGHTS, true)
-        }
-    }
-
-    @Test
     fun settingsPersistAndDisablingAllRepairsTheDefaultTab() {
         AppSettings.setAllTabEnabled(context, true)
         AppSettings.setDefaultTab(context, AppSettings.DefaultTab.ALL)

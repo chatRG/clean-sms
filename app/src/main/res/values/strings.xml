@@ -122,7 +122,7 @@
     <!-- Highlights (experimental) -->
     <string name="nav_messages">Messages</string>
     <string name="nav_search">Search</string>
-    <string name="nav_highlights">Highlights</string>
+    <string name="nav_reminders">Reminders</string>
     <string name="highlights_experimental">Experimental</string>
     <string name="whats_new">What\'s new</string>
     <string name="whats_new_dot">New</string>

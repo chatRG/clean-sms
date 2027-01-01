@@ -18,7 +18,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.praveenpuglia.cleansms.training.TrainingExportActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -118,18 +117,6 @@ object DebugSettings {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(stringResource(R.string.settings_test_random_message))
-        }
-        OutlinedButton(
-            onClick = { context.startActivity(Intent(context, HighlightsCheckActivity::class.java)) },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.settings_check_highlights))
-        }
-        OutlinedButton(
-            onClick = { context.startActivity(Intent(context, TrainingExportActivity::class.java)) },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.settings_training_export))
         }
     }
 

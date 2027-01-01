@@ -51,8 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
-import com.praveenpuglia.cleansms.highlights.AmountPrivacy
-import com.praveenpuglia.cleansms.highlights.HighlightsViewModel
+import com.praveenpuglia.cleansms.reminders.RemindersViewModel
 import com.praveenpuglia.cleansms.ui.ComposeFab
 import com.praveenpuglia.cleansms.ui.MainNavigationBar
 import com.praveenpuglia.cleansms.ui.MainNavigationRail
@@ -60,7 +59,7 @@ import com.praveenpuglia.cleansms.ui.MainTab
 import com.praveenpuglia.cleansms.ui.WithBackgroundAccessBanner
 import com.praveenpuglia.cleansms.ui.adaptive.WindowWidth
 import com.praveenpuglia.cleansms.ui.adaptive.rememberWindowWidth
-import com.praveenpuglia.cleansms.ui.highlights.HighlightsScreen
+import com.praveenpuglia.cleansms.ui.reminders.RemindersScreen
 import com.praveenpuglia.cleansms.ui.inbox.InboxScreen
 import com.praveenpuglia.cleansms.ui.inbox.MainInboxTestTags
 import com.praveenpuglia.cleansms.ui.onboarding.OnboardingScreen
@@ -73,13 +72,13 @@ import kotlinx.coroutines.withContext
 class MainActivity : AppCompatActivity() {
     private val observerHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val inbox: InboxViewModel by viewModels()
-    private val highlights: HighlightsViewModel by viewModels()
+    private val reminders: RemindersViewModel by viewModels()
     private val snackbarHostState = SnackbarHostState()
     private var mainTab by mutableStateOf(MainTab.MESSAGES)
     private val reloadFromObserver = Runnable {
         inbox.reload()
         when (mainTab) {
-            MainTab.HIGHLIGHTS -> highlights.reload()
+            MainTab.REMINDERS -> reminders.reload()
             MainTab.MESSAGES -> Unit
         }
     }
@@ -112,7 +111,6 @@ class MainActivity : AppCompatActivity() {
     private var showOnboarding by mutableStateOf(true)
     private var promoMuted by mutableStateOf(false)
     private var showGroupNotice by mutableStateOf(false)
-    private var highlightsEnabled by mutableStateOf(true)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         FontThemeHelper.apply(this)
@@ -124,8 +122,6 @@ class MainActivity : AppCompatActivity() {
         lastAppliedFontFamily = AppSettings.getFontFamily(this)
         inbox.configure(lastAppliedAllTabEnabled, AppSettings.getDefaultTab(this))
 
-        highlightsEnabled = AppSettings.isFeatureEnabled(this, ExperimentalFeature.HIGHLIGHTS)
-        AmountPrivacy.load(this) // Highlights' privacy mode, before the first frame so a hidden amount never flashes
         WhatsNew.load(this)
         showGroupNotice = !AppSettings.getGroupSendersNoticeSeen(this)
         setContent {
@@ -171,12 +167,10 @@ class MainActivity : AppCompatActivity() {
             recreate()
             return
         }
-        highlightsEnabled = AppSettings.isFeatureEnabled(this, ExperimentalFeature.HIGHLIGHTS)
-        if (!highlightsEnabled && mainTab == MainTab.HIGHLIGHTS) mainTab = MainTab.MESSAGES
         if (hasReadPermission()) {
             inbox.reload()
             when (mainTab) {
-                MainTab.HIGHLIGHTS -> highlights.reload()
+                MainTab.REMINDERS -> reminders.reload()
                 MainTab.MESSAGES -> Unit
             }
         }
@@ -292,7 +286,6 @@ class MainActivity : AppCompatActivity() {
                             MainNavigationBar(
                                 selected = mainTab,
                                 onSelect = ::selectTab,
-                                highlightsEnabled = highlightsEnabled,
                                 searchSelected = inbox.searchMode,
                                 onSearch = ::openSearch,
                                 onSettings = ::openSettings,
@@ -310,7 +303,6 @@ class MainActivity : AppCompatActivity() {
                         MainNavigationRail(
                             selected = mainTab,
                             onSelect = ::selectTab,
-                            highlightsEnabled = highlightsEnabled,
                             searchSelected = inbox.searchMode,
                             onSearch = ::openSearch,
                             onSettings = ::openSettings,
@@ -341,12 +333,12 @@ class MainActivity : AppCompatActivity() {
     private fun TabBody() {
         when (mainTab) {
             MainTab.MESSAGES -> Inbox()
-            MainTab.HIGHLIGHTS -> HighlightsScreen(
-                entries = highlights.entries,
-                loadFailed = highlights.loadFailed,
-                onOpenMoney = { startActivity(Intent(this@MainActivity, MoneyActivity::class.java)) },
-                onOpenEntry = { highlights.openSource(it, ::startActivity) },
-                onOpenSettings = { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) },
+            MainTab.REMINDERS -> RemindersScreen(
+                reminders = reminders.reminders,
+                doneIds = reminders.doneIds,
+                loadFailed = reminders.loadFailed,
+                onToggleDone = reminders::toggleDone,
+                onOpenReminder = { reminders.openSource(it, ::startActivity) },
             )
         }
     }
@@ -426,13 +418,13 @@ class MainActivity : AppCompatActivity() {
         if (tab == mainTab) {
             when (tab) {
                 MainTab.MESSAGES -> inbox.selectPage(inbox.selectedPageIndex)
-                MainTab.HIGHLIGHTS -> if (hasReadPermission()) highlights.reload()
+                MainTab.REMINDERS -> if (hasReadPermission()) reminders.reload()
             }
             return
         }
         mainTab = tab
         when (tab) {
-            MainTab.HIGHLIGHTS -> if (hasReadPermission()) highlights.reload()
+            MainTab.REMINDERS -> if (hasReadPermission()) reminders.reload()
             MainTab.MESSAGES -> Unit
         }
     }

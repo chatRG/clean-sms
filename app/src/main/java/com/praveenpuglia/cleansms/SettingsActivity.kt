@@ -106,7 +106,6 @@ enum class SettingsSection(@param:StringRes val title: Int, @param:DrawableRes v
     APPEARANCE(R.string.settings_appearance, R.drawable.ic_palette),
     INBOX(R.string.settings_inbox, R.drawable.ic_inbox),
     NOTIFICATIONS(R.string.settings_notifications, R.drawable.ic_notifications),
-    EXPERIMENTAL(R.string.highlights_experimental, R.drawable.ic_science),
     BACKUP(R.string.settings_backup, R.drawable.ic_backup_restore),
     ABOUT(R.string.settings_about, R.drawable.ic_info),
 }
@@ -160,9 +159,6 @@ private fun SettingsActivity.showSettingsContent(section: SettingsSection?) {
         var groupSenders by remember(resumes) { mutableStateOf(AppSettings.getGroupSenders(this)) }
         var showSenderLogos by remember(resumes) { mutableStateOf(AppSettings.getShowSenderLogos(this)) }
         var deliveryReports by remember(resumes) { mutableStateOf(AppSettings.getDeliveryReportsEnabled(this)) }
-        val features = remember(resumes) {
-            ExperimentalFeature.entries.map { it to AppSettings.isFeatureEnabled(this, it) }.toMutableStateMap()
-        }
         var otpAutoDeleteAfter by remember(resumes) { mutableStateOf(AppSettings.getOtpAutoDeleteAfter(this)) }
 
         CleanSmsTheme {
@@ -179,7 +175,6 @@ private fun SettingsActivity.showSettingsContent(section: SettingsSection?) {
                     showSenderLogos = showSenderLogos,
                     deliveryReports = deliveryReports,
                     otpAutoDeleteAfter = otpAutoDeleteAfter,
-                    features = features,
                     versionName = BuildConfig.VERSION_NAME,
                     onBack = ::finish,
                     onThemeSelected = { selected ->
@@ -222,10 +217,6 @@ private fun SettingsActivity.showSettingsContent(section: SettingsSection?) {
                         deliveryReports = enabled
                         AppSettings.setDeliveryReportsEnabled(this, enabled)
                     },
-                    onFeatureChanged = { feature, enabled ->
-                        features[feature] = enabled
-                        AppSettings.setFeatureEnabled(this, feature, enabled)
-                    },
                     countOtpsDeletedNow = { after, includeExisting ->
                         val on = AppSettings.getOtpAutoDeleteAfter(this).isPositive()
                         when {
@@ -257,7 +248,6 @@ object SettingsTestTags {
     const val PROMO_NOTIFICATIONS = "settings_promo_notifications"
     const val SENDER_LOGOS = "settings_sender_logos"
     fun section(section: SettingsSection) = "settings_section_${section.name}"
-    fun feature(feature: ExperimentalFeature) = "settings_feature_${feature.key}"
     const val DELIVERY_REPORTS = "settings_delivery_reports"
     const val OTP_AUTO_DELETE = "settings_otp_auto_delete"
     const val OTP_AUTO_DELETE_DIALOG = "settings_otp_auto_delete_dialog"
@@ -282,7 +272,6 @@ private fun SettingsScreen(
     showSenderLogos: Boolean,
     deliveryReports: Boolean,
     otpAutoDeleteAfter: Duration,
-    features: Map<ExperimentalFeature, Boolean>,
     versionName: String,
     onBack: () -> Unit,
     onThemeSelected: (Int) -> Unit,
@@ -293,7 +282,6 @@ private fun SettingsScreen(
     onPromoNotificationsChanged: (Boolean) -> Unit,
     onShowSenderLogosChanged: (Boolean) -> Unit,
     onDeliveryReportsChanged: (Boolean) -> Unit,
-    onFeatureChanged: (ExperimentalFeature, Boolean) -> Unit,
     countOtpsDeletedNow: (after: Duration, includeExisting: Boolean) -> Int,
     onOtpAutoDeleteSaved: (after: Duration, includeExisting: Boolean) -> Unit,
     onTermsClick: () -> Unit,
@@ -363,15 +351,6 @@ private fun SettingsScreen(
                                 entry = SettingsSection.NOTIFICATIONS,
                                 summary = notificationsSummary,
                                 onClick = { onOpenSection(SettingsSection.NOTIFICATIONS) },
-                            )
-                            SettingsRowDivider()
-                            SettingsSectionMenuRow(
-                                entry = SettingsSection.EXPERIMENTAL,
-                                summary = stringResource(
-                                    if (features[ExperimentalFeature.HIGHLIGHTS] == true) R.string.settings_summary_highlights_on
-                                    else R.string.settings_summary_highlights_off,
-                                ),
-                                onClick = { onOpenSection(SettingsSection.EXPERIMENTAL) },
                             )
                             SettingsRowDivider()
                             SettingsActivityMenuRow(
@@ -473,18 +452,6 @@ private fun SettingsScreen(
                                 checked = deliveryReports,
                                 testTag = SettingsTestTags.DELIVERY_REPORTS,
                                 onCheckedChange = onDeliveryReportsChanged,
-                            )
-                        }
-                    }
-                    SettingsSection.EXPERIMENTAL -> SettingsGroup {
-                        ExperimentalFeature.entries.forEachIndexed { index, feature ->
-                            if (index > 0) SettingsRowDivider()
-                            SettingsSwitchRow(
-                                title = stringResource(feature.title),
-                                subtitle = stringResource(feature.description),
-                                checked = features.getValue(feature),
-                                testTag = SettingsTestTags.feature(feature),
-                                onCheckedChange = { onFeatureChanged(feature, it) },
                             )
                         }
                     }

@@ -51,22 +51,14 @@ class SettingsLayoutTest {
 
     @Test
     fun theMainScreenOpensEachSectionAndShowsWhatChangedThere() {
-        val feature = ExperimentalFeature.HIGHLIGHTS
-        AppSettings.setFeatureEnabled(context, feature, true)
-        try {
-            ActivityScenario.launch(SettingsActivity::class.java).use {
-                SettingsSection.entries.forEach { section ->
-                    composeRule.onNodeWithTag(SettingsTestTags.section(section)).performScrollTo().performClick()
-                    composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(SettingsTestTags.section(section)).fetchSemanticsNodes().isEmpty() }
-                    composeRule.onNodeWithText(context.getString(section.title)).assertIsDisplayed()
-                    if (section == SettingsSection.EXPERIMENTAL) composeRule.onNodeWithTag(SettingsTestTags.feature(feature)).performClick()
-                    composeRule.onNodeWithContentDescription("Back").performClick()
-                    composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(SettingsTestTags.section(section)).fetchSemanticsNodes().isNotEmpty() }
-                }
-                composeRule.onNodeWithText(context.getString(R.string.settings_summary_highlights_off)).assertExists()
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            SettingsSection.entries.forEach { section ->
+                composeRule.onNodeWithTag(SettingsTestTags.section(section)).performScrollTo().performClick()
+                composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(SettingsTestTags.section(section)).fetchSemanticsNodes().isEmpty() }
+                composeRule.onNodeWithText(context.getString(section.title)).assertIsDisplayed()
+                composeRule.onNodeWithContentDescription("Back").performClick()
+                composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(SettingsTestTags.section(section)).fetchSemanticsNodes().isNotEmpty() }
             }
-        } finally {
-            AppSettings.setFeatureEnabled(context, feature, true)
         }
     }
 

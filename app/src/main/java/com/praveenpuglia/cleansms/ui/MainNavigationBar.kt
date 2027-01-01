@@ -37,7 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.praveenpuglia.cleansms.R
 
-enum class MainTab { MESSAGES, HIGHLIGHTS }
+enum class MainTab { MESSAGES, REMINDERS }
 
 /**
  * M3 Expressive floating navigation pill: a compact, content-hugging capsule with a soft shadow.
@@ -48,7 +48,6 @@ enum class MainTab { MESSAGES, HIGHLIGHTS }
 fun MainNavigationBar(
     selected: MainTab,
     onSelect: (MainTab) -> Unit,
-    highlightsEnabled: Boolean = true,
     searchSelected: Boolean = false,
     onSearch: () -> Unit = {},
     onSettings: () -> Unit = {},
@@ -73,14 +72,12 @@ fun MainNavigationBar(
                 label = stringResource(R.string.nav_messages),
                 iconRes = if (selected == MainTab.MESSAGES) R.drawable.ic_chat_filled else R.drawable.ic_chat,
             )
-            if (highlightsEnabled) {
-                NavPillItem(
-                    selected = !searchSelected && selected == MainTab.HIGHLIGHTS,
-                    onClick = { onSelect(MainTab.HIGHLIGHTS) },
-                    label = stringResource(R.string.nav_highlights),
-                    iconRes = if (selected == MainTab.HIGHLIGHTS) R.drawable.ic_lightbulb_filled else R.drawable.ic_lightbulb,
-                )
-            }
+            NavPillItem(
+                selected = !searchSelected && selected == MainTab.REMINDERS,
+                onClick = { onSelect(MainTab.REMINDERS) },
+                label = stringResource(R.string.nav_reminders),
+                iconRes = R.drawable.ic_notifications,
+            )
             NavPillItem(
                 selected = searchSelected,
                 onClick = onSearch,
@@ -172,7 +169,6 @@ fun ComposeFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
 fun MainNavigationRail(
     selected: MainTab,
     onSelect: (MainTab) -> Unit,
-    highlightsEnabled: Boolean = true,
     searchSelected: Boolean = false,
     onSearch: () -> Unit = {},
     onSettings: () -> Unit = {},
@@ -185,14 +181,12 @@ fun MainNavigationRail(
             icon = { MessagesIcon(selected) },
             label = { Text(stringResource(R.string.nav_messages)) },
         )
-        if (highlightsEnabled) {
-            NavigationRailItem(
-                selected = !searchSelected && selected == MainTab.HIGHLIGHTS,
-                onClick = { onSelect(MainTab.HIGHLIGHTS) },
-                icon = { HighlightsIcon(selected) },
-                label = { Text(stringResource(R.string.nav_highlights)) },
-            )
-        }
+        NavigationRailItem(
+            selected = !searchSelected && selected == MainTab.REMINDERS,
+            onClick = { onSelect(MainTab.REMINDERS) },
+            icon = { Icon(painterResource(R.drawable.ic_notifications), contentDescription = null) },
+            label = { Text(stringResource(R.string.nav_reminders)) },
+        )
         NavigationRailItem(
             selected = searchSelected,
             onClick = onSearch,
@@ -216,11 +210,4 @@ private fun MessagesIcon(selected: MainTab) {
     )
 }
 
-@Composable
-private fun HighlightsIcon(selected: MainTab) {
-    Icon(
-        painterResource(if (selected == MainTab.HIGHLIGHTS) R.drawable.ic_lightbulb_filled else R.drawable.ic_lightbulb),
-        contentDescription = null,
-    )
-}
 

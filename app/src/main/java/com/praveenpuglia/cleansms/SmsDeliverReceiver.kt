@@ -13,6 +13,8 @@ import android.database.sqlite.SQLiteException
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.provider.Telephony
+import android.telephony.SmsMessage
+import android.telephony.SubscriptionManager
 import android.util.Log
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
@@ -40,20 +42,26 @@ class SmsDeliverReceiver : BroadcastReceiver() {
 
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
         if (messages.isNullOrEmpty()) return
-        val fullBody = messages.joinToString(separator = "") { it.displayMessageBody ?: it.messageBody ?: "" }
-        val originatingAddress = messages.first().originatingAddress ?: return
+        val incoming = IncomingSms.from(intent, messages) ?: return
 
         // Provider writes, contact lookups and bitmap decoding must not run on the main thread.
         // goAsync keeps the process alive until finish() (system limit ~10s).
         val pending = goAsync()
         val appContext = context.applicationContext
         scope.launch {
+            var released = false
             try {
-                deliver(appContext, originatingAddress, fullBody)
-            } finally {
-                // SMS_DELIVER is ordered; the default app consumes it.
-                pending.abortBroadcast()
+                // Write the row first so apps that query the provider from SMS_RECEIVED find it.
+                val messageId = store(appContext, incoming)
+                released = true
+                // Do not call abortBroadcast(): SMS_DELIVER carries FLAG_RECEIVER_NO_ABORT, and
+                // once this ordered broadcast finishes the framework re-dispatches SMS_RECEIVED
+                // to other apps (Play services SMS Retriever, bank verification receivers).
+                // Finishing here, before notification work, keeps that fan-out prompt.
                 pending.finish()
+                notifyMessage(appContext, incoming, messageId)
+            } finally {
+                if (!released) pending.finish()
             }
         }
     }
@@ -68,27 +76,63 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         )
 
         /** Stores the message and notifies. Blocking: call off the main thread. */
-        internal fun deliver(context: Context, address: String, body: String) {
-            val messageId = try {
-                val values = ContentValues().apply {
-                    put(Telephony.Sms.ADDRESS, address)
-                    put(Telephony.Sms.BODY, body)
-                    put(Telephony.Sms.DATE, System.currentTimeMillis())
-                    put(Telephony.Sms.READ, 0)
-                    put(Telephony.Sms.SEEN, 0)
-                }
-                context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values)?.lastPathSegment?.toLongOrNull()
-            } catch (e: SecurityException) {
-                Log.e(TAG, "Failed inserting SMS: ${e.javaClass.simpleName}")
-                null
-            } catch (e: SQLiteException) {
-                Log.e(TAG, "Failed inserting SMS: ${e.javaClass.simpleName}")
-                null
-            } catch (e: IllegalArgumentException) {
-                Log.e(TAG, "Failed inserting SMS: ${e.javaClass.simpleName}")
-                null
-            }
+        internal fun deliver(context: Context, message: IncomingSms) {
+            notifyMessage(context, message, store(context, message))
+        }
 
+        /** Address/body entry point, kept for callers that don't have the deliver intent extras. */
+        internal fun deliver(context: Context, address: String, body: String) {
+            val now = System.currentTimeMillis()
+            deliver(
+                context,
+                IncomingSms(
+                    address = address,
+                    body = body,
+                    date = now,
+                    dateSent = now,
+                    subscriptionId = null,
+                    protocol = 0,
+                    replyPathPresent = false,
+                    serviceCenter = null,
+                    subject = null,
+                    errorCode = -1,
+                ),
+            )
+        }
+
+        private fun store(context: Context, message: IncomingSms): Long? = try {
+            val values = ContentValues().apply {
+                put(Telephony.Sms.ADDRESS, message.address)
+                put(Telephony.Sms.BODY, message.body)
+                put(Telephony.Sms.DATE, message.date)
+                put(Telephony.Sms.DATE_SENT, message.dateSent)
+                put(Telephony.Sms.READ, 0)
+                put(Telephony.Sms.SEEN, 0)
+                put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_INBOX)
+                put(Telephony.Sms.PROTOCOL, message.protocol)
+                put(Telephony.Sms.REPLY_PATH_PRESENT, if (message.replyPathPresent) 1 else 0)
+                put(Telephony.Sms.ERROR_CODE, message.errorCode)
+                // Without this the provider falls back to the default SMS subscription, which
+                // can be the other SIM on a dual-SIM phone.
+                message.subscriptionId?.let { put(Telephony.Sms.SUBSCRIPTION_ID, it) }
+                message.serviceCenter?.let { put(Telephony.Sms.SERVICE_CENTER, it) }
+                message.subject?.let { put(Telephony.Sms.SUBJECT, it) }
+            }
+            context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values)?.lastPathSegment?.toLongOrNull()
+        } catch (e: SecurityException) {
+            Log.e(TAG, "Failed inserting SMS: ${e.javaClass.simpleName}")
+            null
+        } catch (e: SQLiteException) {
+            Log.e(TAG, "Failed inserting SMS: ${e.javaClass.simpleName}")
+            null
+        } catch (e: IllegalArgumentException) {
+            Log.e(TAG, "Failed inserting SMS: ${e.javaClass.simpleName}")
+            null
+        }
+
+        private fun notifyMessage(context: Context, message: IncomingSms, messageId: Long?) {
+            val address = message.address
+            val body = message.body
             val otpCode = CategoryClassifier.extractHighPrecisionOtp(body)
             // Set the auto-delete alarm for it, if the user opted in
             if (otpCode != null && AppSettings.getOtpAutoDeleteAfter(context).isPositive()) {
@@ -287,5 +331,74 @@ class SmsDeliverReceiver : BroadcastReceiver() {
 
         internal const val CHANNEL_OTP = "otp_sms"
         internal const val CHANNEL_SMS = "incoming_sms"
+    }
+}
+
+/**
+ * Everything the SMS provider row needs, captured from the SMS_DELIVER intent before the
+ * ordered broadcast is released. Mirrors what the stock SMS app persists.
+ */
+internal data class IncomingSms(
+    val address: String,
+    val body: String,
+    val date: Long,
+    val dateSent: Long,
+    val subscriptionId: Int?,
+    val protocol: Int,
+    val replyPathPresent: Boolean,
+    val serviceCenter: String?,
+    val subject: String?,
+    val errorCode: Int,
+) {
+    companion object {
+        private const val EXTRA_LEGACY_SUBSCRIPTION = "subscription"
+        private const val EXTRA_ERROR_CODE = "errorCode"
+        private const val NO_ERROR_CODE = -1
+
+        fun from(intent: Intent, messages: Array<SmsMessage>): IncomingSms? {
+            val first = messages.firstOrNull() ?: return null
+            val address = IncomingSmsFields.address(first.displayOriginatingAddress, first.originatingAddress)
+                ?: return null
+            val subscriptionId = IncomingSmsFields.subscriptionId(
+                primary = intent.getIntExtra(
+                    SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX,
+                    SubscriptionManager.INVALID_SUBSCRIPTION_ID,
+                ),
+                legacy = intent.getIntExtra(EXTRA_LEGACY_SUBSCRIPTION, SubscriptionManager.INVALID_SUBSCRIPTION_ID),
+                isValid = { SubscriptionManager.isValidSubscriptionId(it) },
+            )
+            return IncomingSms(
+                address = address,
+                body = IncomingSmsFields.body(messages.map { it.displayMessageBody ?: it.messageBody }),
+                date = System.currentTimeMillis(),
+                dateSent = first.timestampMillis,
+                subscriptionId = subscriptionId,
+                protocol = first.protocolIdentifier,
+                replyPathPresent = first.isReplyPathPresent,
+                serviceCenter = first.serviceCenterAddress,
+                subject = first.pseudoSubject?.takeIf { it.isNotEmpty() },
+                errorCode = intent.getIntExtra(EXTRA_ERROR_CODE, NO_ERROR_CODE),
+            )
+        }
+    }
+}
+
+/** Pure field selection, kept free of Android types so it can be unit tested on the JVM. */
+internal object IncomingSmsFields {
+    fun address(displayOriginatingAddress: String?, originatingAddress: String?): String? =
+        displayOriginatingAddress?.takeIf { it.isNotBlank() }
+            ?: originatingAddress?.takeIf { it.isNotBlank() }
+
+    fun body(parts: List<String?>): String =
+        parts.joinToString(separator = "") { it.orEmpty() }.replace('\u000C', '\n')
+
+    /**
+     * The subscription that received the message: the public deliver-intent extra first, then
+     * the legacy "subscription" key. Null when neither is valid, so the provider keeps its default.
+     */
+    fun subscriptionId(primary: Int, legacy: Int, isValid: (Int) -> Boolean): Int? = when {
+        isValid(primary) -> primary
+        isValid(legacy) -> legacy
+        else -> null
     }
 }

@@ -263,14 +263,8 @@
         <item>1.0.0</item>
         <item>First release.</item>
     </string-array>
-    <string name="settings_donate_title">Support Clean SMS</string>
-    <string name="settings_donate_subtitle">Send a tip of any amount by UPI to %1$s</string>
-    <string name="settings_donate_action">show the UPI QR code</string>
-    <string name="settings_donate_copy_action">copy the UPI ID</string>
-    <string name="settings_donate_qr_description">UPI QR code for %1$s</string>
-    <string name="settings_donate_qr_hint">Scan it with any UPI app. On this phone, take a screenshot and pick it from your UPI app\'s scanner, or copy %1$s and pay it.</string>
-    <string name="settings_donate_copy">Copy UPI ID</string>
-    <string name="settings_donate_close">Close</string>
+    <string name="settings_sponsor_title">Sponsor on GitHub</string>
+    <string name="settings_sponsor_subtitle">github.com/sponsors/chatRG</string>
     <string name="settings_backup">Backup</string>
     <string name="settings_backup_subtitle">Save your text messages to a file, or bring them back from one.</string>
     <string-array name="settings_backup_info">

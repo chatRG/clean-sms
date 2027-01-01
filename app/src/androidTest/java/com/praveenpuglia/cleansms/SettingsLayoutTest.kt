@@ -1,6 +1,5 @@
 package com.praveenpuglia.cleansms
 
-import android.content.ClipboardManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onNodeWithTag
@@ -90,17 +89,11 @@ class SettingsLayoutTest {
     }
 
     @Test
-    fun tipShowsTheUpiQrCodeAndCopiesTheUpiId() {
-        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
-            composeRule.onNodeWithText("Support Clean SMS").performScrollTo().performClick()
-            composeRule.onNodeWithContentDescription("UPI QR code for cleansms@axl").assertIsDisplayed()
-
-            composeRule.onNodeWithText("Copy UPI ID").performClick()
-            composeRule.onNodeWithContentDescription("UPI QR code for cleansms@axl").assertDoesNotExist()
-            scenario.onActivity { activity ->
-                val clip = activity.getSystemService(ClipboardManager::class.java).primaryClip
-                assertEquals("cleansms@axl", clip?.getItemAt(0)?.text?.toString())
-            }
+    fun supportSectionLinksToGitHubSponsors() {
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            composeRule.onNodeWithTag(SettingsTestTags.SPONSOR).performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithText("Sponsor on GitHub").assertIsDisplayed()
+            composeRule.onNodeWithText("github.com/sponsors/chatRG").assertIsDisplayed()
         }
     }
 }

@@ -1,8 +1,6 @@
 package com.praveenpuglia.cleansms
 
 import android.content.ActivityNotFoundException
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -236,6 +234,7 @@ private fun SettingsActivity.showSettingsContent(section: SettingsSection?) {
                 onOpenBlocked = { startActivity(BlockedActivity.intent(this)) },
                 onOpenStats = { startActivity(Intent(this, StatsActivity::class.java)) },
                 onAllowBackground = { BackgroundAccess.request(this) },
+                onSponsorClick = { openUrl(SPONSOR_URL) },
                 )
             }
         }
@@ -257,6 +256,7 @@ object SettingsTestTags {
     const val BLOCKED = "settings_blocked"
     const val STATS = "settings_stats"
     const val BACKGROUND = "settings_background"
+    const val SPONSOR = "settings_sponsor"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -292,6 +292,7 @@ private fun SettingsScreen(
     onOpenBlocked: () -> Unit,
     onOpenStats: () -> Unit,
     onAllowBackground: () -> Unit,
+    onSponsorClick: () -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -397,7 +398,15 @@ private fun SettingsScreen(
                             )
                         }
                         SettingsLabel(stringResource(R.string.settings_group_support), topPadding = Spacing.Xl)
-                        SettingsGroup { DonateRow() }
+                        SettingsGroup {
+                            SettingsActivityMenuRow(
+                                icon = R.drawable.ic_favorite,
+                                title = stringResource(R.string.settings_sponsor_title),
+                                summary = stringResource(R.string.settings_sponsor_subtitle),
+                                testTag = SettingsTestTags.SPONSOR,
+                                onClick = onSponsorClick,
+                            )
+                        }
                         SettingsLabel(stringResource(R.string.settings_group_about), topPadding = Spacing.Xl)
                         SettingsGroup {
                             SettingsSectionMenuRow(
@@ -634,63 +643,7 @@ private fun Releases(currentVersion: String) {
     }
 }
 
-private const val UPI_ID = "cleansms@axl"
-
-/**
- * Support Clean SMS: a tap shows a UPI QR code and the UPI ID to copy; a long press copies the ID directly.
- * UPI apps block upi://pay links opened from other apps for person-to-person payments, but they accept the
- * same link from a scanned QR code (a screenshot picked in their scanner works on this phone) or a pasted ID.
- */
-@Composable
-private fun DonateRow() {
-    val context = LocalContext.current
-    var showQr by remember { mutableStateOf(false) }
-    // Android 13+ shows its own "copied" confirmation, so there's no toast
-    fun copyId() {
-        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("UPI ID", UPI_ID))
-    }
-    SettingsMenuRow(
-        icon = R.drawable.ic_favorite,
-        title = stringResource(R.string.settings_donate_title),
-        summary = stringResource(R.string.settings_donate_subtitle, UPI_ID),
-        modifier = Modifier.rowClickable(
-            onClick = { showQr = true },
-            onClickLabel = stringResource(R.string.settings_donate_action),
-            onLongClick = ::copyId,
-        ),
-    )
-    if (showQr) {
-        AlertDialog(
-            onDismissRequest = { showQr = false },
-            title = { Text(stringResource(R.string.settings_donate_title)) },
-            text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.Lg)) {
-                    // Fixed black on white in both themes: scanners need the contrast
-                    Image(
-                        painterResource(R.drawable.upi_qr),
-                        contentDescription = stringResource(R.string.settings_donate_qr_description, UPI_ID),
-                        modifier = Modifier.size(220.dp).clip(MaterialTheme.shapes.medium),
-                    )
-                    Text(stringResource(R.string.settings_donate_qr_hint, UPI_ID), style = MaterialTheme.typography.bodyMedium)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        copyId()
-                        showQr = false
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                ) { Text(stringResource(R.string.settings_donate_copy)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showQr = false }, shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(R.string.settings_donate_close))
-                }
-            },
-        )
-    }
-}
+private const val SPONSOR_URL = "https://github.com/sponsors/chatRG"
 
 /** The header's What's new: this version's changes. Opening it clears the dots that led here after an update. */
 @Composable
@@ -1035,8 +988,12 @@ private fun deletedNowText(count: Int?, afterLabel: String, explainNone: Boolean
 private fun durationLabel(duration: Duration): String {
     val days = duration.inWholeDays.toInt()
     val hours = duration.inWholeHours.toInt()
-    return if (days >= 1 && duration == days.days) pluralStringResource(R.plurals.duration_days, days, days)
-    else pluralStringResource(R.plurals.duration_hours, hours, hours)
+    return when {
+        // The default keep time reads clearly as a day's worth of hours
+        duration == 1.days -> pluralStringResource(R.plurals.duration_hours, 24, 24)
+        days >= 1 && duration == days.days -> pluralStringResource(R.plurals.duration_days, days, days)
+        else -> pluralStringResource(R.plurals.duration_hours, hours, hours)
+    }
 }
 
 @Composable

@@ -149,6 +149,8 @@ class MainActivity : AppCompatActivity() {
             }
         })
         setupDefaultSmsUi()
+        // OTPs older than the keep time (24 hours by default) are due for deletion; this also arms the next alarm.
+        OtpCleanupReceiver.request(this)
     }
 
     override fun onResume() {

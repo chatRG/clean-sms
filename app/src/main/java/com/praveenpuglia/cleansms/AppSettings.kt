@@ -23,6 +23,8 @@ object AppSettings {
     private const val KEY_WHATS_NEW_SEEN = "whats_new_seen_version"
     private const val KEY_DELIVERY_REPORTS = "delivery_reports"
     private const val KEY_OTP_AUTO_DELETE_AFTER = "otp_auto_delete_after_ms"
+    /** OTPs are cleared a day after they arrive until the user picks another keep time or turns it off. */
+    private const val DEFAULT_OTP_AUTO_DELETE_MS = 24L * 60 * 60 * 1000
     private const val KEY_TAB_ORDER = "tab_order"
     private const val KEY_OTP_CLEANUP_WATERMARK = "otp_cleanup_watermark"
     const val THEME_LIGHT = AppCompatDelegate.MODE_NIGHT_NO
@@ -111,7 +113,8 @@ object AppSettings {
 
     /** How long received OTPs are kept before they're deleted automatically; [Duration.ZERO] when off. */
     fun getOtpAutoDeleteAfter(context: Context): Duration =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getLong(KEY_OTP_AUTO_DELETE_AFTER, 0L).milliseconds
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getLong(KEY_OTP_AUTO_DELETE_AFTER, DEFAULT_OTP_AUTO_DELETE_MS).milliseconds
 
     /**
      * Turning it on also sets where checking starts: from the beginning ([includeExisting]), so OTPs

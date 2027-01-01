@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Clean SMS Debug</string>
+    <string name="app_name">Cleaner SMS Debug</string>
     <string name="settings_debug">Debug</string>
     <string name="settings_test_random_otp">Test Random OTP</string>
     <string name="settings_test_random_message">Test Random Message</string>

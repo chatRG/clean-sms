@@ -74,8 +74,8 @@ class PhaseZeroUiRegressionTest {
         AppSettings.setBackgroundAccessAsked(context)
 
         ActivityScenario.launch(MainActivity::class.java).use {
-            composeRule.onNodeWithText("Set up Clean SMS").assertIsDisplayed()
-            composeRule.onNodeWithContentDescription("Clean SMS logo").assertIsDisplayed()
+            composeRule.onNodeWithText("Set up Cleaner SMS").assertIsDisplayed()
+            composeRule.onNodeWithContentDescription("Cleaner SMS logo").assertIsDisplayed()
             // Already the default SMS app: the first step collapses to its completed label
             composeRule.onNodeWithTag(OnboardingTestTags.SET_DEFAULT).assertTextEquals("Completed")
             composeRule.onNodeWithTag(OnboardingTestTags.CONTINUE).assertIsEnabled().performClick()

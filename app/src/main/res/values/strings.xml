@@ -7,7 +7,7 @@
     <string name="new_message_send">Send</string>
     <string name="new_message_send_to">Send SMS to %1$s</string>
     <string name="new_message_sim">Send using SIM %1$d</string>
-    <string name="app_name">Clean SMS</string>
+    <string name="app_name">Cleaner SMS</string>
     <string name="header_messages">Messages</string>
     <string name="main_search">Search messages</string>
     <string name="main_search_hint">Search messages…</string>
@@ -67,7 +67,7 @@
     <string name="settings_title">Settings</string>
     <string name="settings_background_title">Background running</string>
     <string name="settings_background_on">Allowed — messages arrive even while the app is closed</string>
-    <string name="settings_background_off">Allow Clean SMS to run in the background so messages arrive on time</string>
+    <string name="settings_background_off">Allow Cleaner SMS to run in the background so messages arrive on time</string>
     <string name="settings_back">Back</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_theme_label">Theme</string>
@@ -116,7 +116,7 @@
     <string name="settings_promo_notifications_subtitle">Show alerts for sales and offers</string>
     <string name="settings_sender_logos_title">Show sender logos</string>
     <string name="settings_sender_logos_subtitle">Logos of verified businesses, matched on your phone</string>
-    <string name="settings_trademark_notice">All brand names, logos and trademarks shown in Clean SMS belong to their respective owners. They are used only to identify the sender of a message and do not imply any affiliation with or endorsement by those companies.</string>
+    <string name="settings_trademark_notice">All brand names, logos and trademarks shown in Cleaner SMS belong to their respective owners. They are used only to identify the sender of a message and do not imply any affiliation with or endorsement by those companies.</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version</string>
     <string name="settings_terms">Terms &amp; conditions</string>
@@ -132,10 +132,19 @@
          Add user-facing points to whats_new_next in the PR that makes the change; the Release workflow
          (scripts/whats_new.py) renames it to the released version and also sends the points to Play and GitHub. -->
     <array name="whats_new">
+        <item>@array/whats_new_next</item>
+        <item>@array/whats_new_4_6_0</item>
     </array>
     <string-array name="whats_new_next">
         <item>Upcoming</item>
-        <item>Bank verification texts now reach your bank app when Clean SMS is the default SMS app.</item>
+    </string-array>
+    <string-array name="whats_new_4_6_0">
+        <item>4.6.0</item>
+        <item>Cleaner SMS is the new name for the app.</item>
+        <item>Reminders: payment, delivery and expiry dates from your messages, in a date strip and timeline.</item>
+        <item>Search moved to the bottom: the nav pill turns into a search box.</item>
+        <item>OTPs now delete themselves after 24 hours by default; starred OTPs are kept.</item>
+        <item>Background running is asked once after setup and lives in Settings; Sponsor on GitHub replaces the UPI tip.</item>
     </string-array>
     <string-array name="whats_new_4_5_0">
         <item>4.5.0</item>
@@ -172,7 +181,7 @@
     </string-array>
     <string-array name="whats_new_4_2_0">
         <item>4.2.0</item>
-        <item>Like Clean SMS? You can now support it with a UPI tip from Settings › About.</item>
+        <item>Like Cleaner SMS? You can now support it with a UPI tip from Settings › About.</item>
     </string-array>
     <string-array name="whats_new_4_1_0">
         <item>4.1.0</item>
@@ -273,14 +282,14 @@
         <item>Imported messages don\'t notify.</item>
         <item>Messages already on the phone aren\'t added twice.</item>
         <item>Picture messages (MMS) aren\'t included.</item>
-        <item>Importing needs Clean SMS to be your default SMS app.</item>
+        <item>Importing needs Cleaner SMS to be your default SMS app.</item>
     </string-array>
     <string name="settings_help">Help with %1$s</string>
     <string name="settings_backup_export">Export</string>
     <string name="settings_backup_import">Import</string>
     <string name="settings_backup_exporting">Exporting %1$d of %2$d…</string>
     <string name="settings_backup_importing">Importing %1$d of %2$d…</string>
-    <string name="settings_backup_not_default">Set Clean SMS as your default SMS app to import messages. Android lets only that app add them.</string>
+    <string name="settings_backup_not_default">Set Cleaner SMS as your default SMS app to import messages. Android lets only that app add them.</string>
     <string name="settings_backup_failed">Couldn\'t finish. The file may not be an SMS backup, or it couldn\'t be opened.</string>
     <plurals name="settings_backup_exported">
         <item quantity="one">Exported %d message.</item>
@@ -304,7 +313,7 @@
     </plurals>
     <string name="stats_title">Stats for nerds</string>
     <string name="stats_private_note">Calculated privately on this device</string>
-    <string name="stats_load_failed">Message statistics aren’t available. Check that Clean SMS can read your messages.</string>
+    <string name="stats_load_failed">Message statistics aren’t available. Check that Cleaner SMS can read your messages.</string>
     <string name="stats_period_7_days">7d</string>
     <string name="stats_period_30_days">30d</string>
     <string name="stats_period_90_days">90d</string>
@@ -385,7 +394,7 @@
     <string name="trash_empty_body">Messages you delete wait here for %1$d days, in case you change your mind</string>
     <string name="trash_restore">Restore</string>
     <string name="trash_restored">Restored</string>
-    <string name="trash_restore_failed">Nothing was restored. Clean SMS needs to be your default SMS app.</string>
+    <string name="trash_restore_failed">Nothing was restored. Cleaner SMS needs to be your default SMS app.</string>
     <string name="trash_delete_forever">Delete forever</string>
     <string name="trash_delete_title">Delete forever?</string>
     <string name="trash_delete_body">This can\'t be undone.</string>
@@ -404,8 +413,8 @@
     <string name="toast_messages_mark_unread_failed">Couldn\'t mark as unread</string>
     <string name="toast_messages_marked_read">Marked as read</string>
     <string name="toast_messages_mark_read_failed">Couldn\'t mark as read</string>
-    <string name="onboarding_logo_description">Clean SMS logo</string>
-    <string name="onboarding_title">Set up Clean SMS</string>
+    <string name="onboarding_logo_description">Cleaner SMS logo</string>
+    <string name="onboarding_title">Set up Cleaner SMS</string>
     <string name="onboarding_description">Make it your SMS app. Messages are read and kept on this phone only.</string>
     <string name="onboarding_default_title">Set as default SMS app</string>
     <string name="onboarding_default_description">Required to send and receive messages</string>

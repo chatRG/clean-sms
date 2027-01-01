@@ -30,7 +30,7 @@ import java.util.UUID
 object SmsBackup {
     data class ImportResult(val imported: Int, val alreadyThere: Int, val skippedMms: Int, val unreadable: Int)
 
-    /** Thrown when Clean SMS isn't the default SMS app: Android lets only that app write messages. */
+    /** Thrown when Cleaner SMS isn't the default SMS app: Android lets only that app write messages. */
     class NotDefaultSmsApp : Exception()
 
     private const val STARRED = "clean_sms_starred"
@@ -52,7 +52,7 @@ object SmsBackup {
         context.contentResolver.query(Telephony.Sms.CONTENT_URI, columns, null, null, "${Telephony.Sms.DATE} ASC")?.use { c ->
             val total = c.count
             writer.write("<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>\n")
-            writer.write("<!--File Created By Clean SMS on ${readable.format(Date())}-->\n")
+            writer.write("<!--File Created By Cleaner SMS on ${readable.format(Date())}-->\n")
             writer.write("<smses count=\"$total\" backup_set=\"${UUID.randomUUID()}\" backup_date=\"${System.currentTimeMillis()}\" type=\"full\">\n")
             fun text(column: String) = c.getColumnIndex(column).takeIf { it >= 0 }?.let(c::getString)
             while (c.moveToNext()) {

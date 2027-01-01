@@ -208,7 +208,7 @@ object Trash {
         return messages to starred
     }
 
-    /** Puts the entries' messages back as they were. Returns how many; 0 when Clean SMS isn't the default SMS app. */
+    /** Puts the entries' messages back as they were. Returns how many; 0 when Cleaner SMS isn't the default SMS app. */
     fun restore(context: Context, entryIds: Collection<Long>): Int {
         // Android pretends to accept writes from other apps, and we'd drop the only copy
         if (!DefaultSmsHelper.isDefaultSmsApp(context)) return 0

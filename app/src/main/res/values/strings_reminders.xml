@@ -15,7 +15,7 @@
     <string name="reminders_empty_title">No reminders yet</string>
     <string name="reminders_empty_body">Bills, deliveries and appointments mentioned in your messages will show up here, with their dates.</string>
     <string name="reminders_load_failed_title">Can’t load reminders</string>
-    <string name="reminders_load_failed_body">Check that Clean SMS can read your messages.</string>
+    <string name="reminders_load_failed_body">Check that Cleaner SMS can read your messages.</string>
     <string name="reminders_loading">Reading your messages…</string>
     <string name="reminders_today">Today</string>
     <string name="reminders_tomorrow">Tomorrow</string>

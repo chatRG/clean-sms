@@ -171,14 +171,14 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                     setTextViewText(R.id.notification_otp_text, otpCode)
                     setTextViewText(R.id.notification_sender_text, title)
                     setOnClickPendingIntent(R.id.notification_copy_button, copyPendingIntent)
-                    setImageViewResource(R.id.notification_copy_button, R.drawable.ic_copy)
+                    setImageViewResource(R.id.notification_copy_button, R.drawable.ic_notification_copy)
                 }
                 val remoteViewsBig = RemoteViews(context.packageName, R.layout.notification_otp_big).apply {
                     setTextViewText(R.id.notification_otp_text, otpCode)
                     setTextViewText(R.id.notification_sender_text, title)
                     setTextViewText(R.id.notification_body_text, body)
                     setOnClickPendingIntent(R.id.notification_copy_button, copyPendingIntent)
-                    setImageViewResource(R.id.notification_copy_button, R.drawable.ic_copy)
+                    setImageViewResource(R.id.notification_copy_button, R.drawable.ic_notification_copy)
                 }
                 builder.setCustomContentView(remoteViewsSmall)
                     .setCustomBigContentView(remoteViewsBig)

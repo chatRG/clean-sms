@@ -112,7 +112,6 @@ class MainActivity : AppCompatActivity() {
     private var permissionRequired by mutableStateOf(false)
     private var showOnboarding by mutableStateOf(true)
     private var promoMuted by mutableStateOf(false)
-    private var showTabReorderHint by mutableStateOf(false)
     private var showGroupNotice by mutableStateOf(false)
     private var highlightsEnabled by mutableStateOf(true)
 
@@ -186,7 +185,6 @@ class MainActivity : AppCompatActivity() {
             loadStats()
         }
         promoMuted = !AppSettings.getPromoNotificationsEnabled(this)
-        showTabReorderHint = !AppSettings.getTabReorderHintSeen(this)
     }
 
     override fun onPause() {
@@ -294,7 +292,7 @@ class MainActivity : AppCompatActivity() {
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .windowInsetsPadding(WindowInsets.navigationBars)
-                                .padding(horizontal = 36.dp, vertical = 12.dp),
+                                .padding(bottom = 12.dp),
                         )
                     }
                 }
@@ -404,11 +402,6 @@ class MainActivity : AppCompatActivity() {
                 AppSettings.setGroupSendersNoticeSeen(this)
             },
             onOpenInboxSettings = { startActivity(SettingsActivity.intent(this, SettingsSection.INBOX)) },
-            showTabReorderHint = showTabReorderHint,
-            onTabReorderHintSeen = {
-                showTabReorderHint = false
-                AppSettings.setTabReorderHintSeen(this)
-            },
         )
     }
 

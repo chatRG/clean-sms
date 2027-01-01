@@ -58,7 +58,6 @@ class SenderRulesTest {
         AppSettings.setAllTabEnabled(context, false)
         AppSettings.setDefaultTab(context, AppSettings.DefaultTab.PERSONAL)
         AppSettings.setTabOrder(context, emptyList())
-        AppSettings.setTabReorderHintSeen(context)
         cleanUp()
         insert(OLDER, "Older", System.currentTimeMillis() - 60_000)
         insert(NEWER, "Newer", System.currentTimeMillis())

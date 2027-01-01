@@ -118,7 +118,6 @@ class PhaseZeroUiRegressionTest {
         AppSettings.setAllTabEnabled(context, true)
         AppSettings.setDefaultTab(context, AppSettings.DefaultTab.ALL)
         AppSettings.setTabOrder(context, emptyList())
-        AppSettings.setTabReorderHintSeen(context)
         AppSettings.setPromoNotificationsEnabled(context, true)
 
         ActivityScenario.launch<SettingsActivity>(SettingsActivity.intent(context, SettingsSection.NOTIFICATIONS)).use {
@@ -217,7 +216,6 @@ class PhaseZeroUiRegressionTest {
         AppSettings.setAllTabEnabled(context, true)
         AppSettings.setDefaultTab(context, AppSettings.DefaultTab.OTP)
         AppSettings.setTabOrder(context, emptyList())
-        AppSettings.setTabReorderHintSeen(context)
         val momThreadId = threadIdFor("+919876543210")
         val googleMessageId = messageIdFor("VK-GOOGLE-T", "G-892341")
         val axisMessageId = messageIdFor("VK-AXISBK-T", "OTP for txn")

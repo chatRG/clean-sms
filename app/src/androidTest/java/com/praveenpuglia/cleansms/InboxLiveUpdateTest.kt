@@ -50,7 +50,6 @@ class InboxLiveUpdateTest {
         AppSettings.setAllTabEnabled(context, false)
         AppSettings.setDefaultTab(context, AppSettings.DefaultTab.OTP)
         AppSettings.setTabOrder(context, emptyList())
-        AppSettings.setTabReorderHintSeen(context)
         cleanUp()
     }
 

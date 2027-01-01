@@ -24,7 +24,6 @@ object AppSettings {
     private const val KEY_DELIVERY_REPORTS = "delivery_reports"
     private const val KEY_OTP_AUTO_DELETE_AFTER = "otp_auto_delete_after_ms"
     private const val KEY_TAB_ORDER = "tab_order"
-    private const val KEY_TAB_REORDER_HINT_SEEN = "tab_reorder_hint_seen"
     private const val KEY_OTP_CLEANUP_WATERMARK = "otp_cleanup_watermark"
     const val THEME_LIGHT = AppCompatDelegate.MODE_NIGHT_NO
     const val THEME_DARK = AppCompatDelegate.MODE_NIGHT_YES
@@ -159,13 +158,6 @@ object AppSettings {
 
     fun setGroupSendersNoticeSeen(context: Context) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit { putBoolean("group_senders_notice_seen", true) }
-    }
-
-    fun getTabReorderHintSeen(context: Context): Boolean =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_TAB_REORDER_HINT_SEEN, false)
-
-    fun setTabReorderHintSeen(context: Context) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit { putBoolean(KEY_TAB_REORDER_HINT_SEEN, true) }
     }
 
     fun getAllTabEnabled(context: Context): Boolean {

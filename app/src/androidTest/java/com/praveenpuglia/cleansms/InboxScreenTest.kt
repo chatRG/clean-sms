@@ -248,8 +248,6 @@ class InboxScreenTest {
     private fun showTabs(
         onReorder: (List<InboxPage>) -> Unit = {},
         onPageSelected: (Int) -> Unit = {},
-        showHint: Boolean = false,
-        onHintSeen: () -> Unit = {},
     ) {
         composeRule.setContent {
             CleanSmsTheme {
@@ -266,8 +264,6 @@ class InboxScreenTest {
                     onMessageClick = {}, onSelectAll = {}, onMarkAsRead = {}, onDeleteRequest = {}, onDeleteConfirm = {},
                     onDeleteDismiss = {},
                     onReorderPages = onReorder,
-                    showTabReorderHint = showHint,
-                    onTabReorderHintSeen = onHintSeen,
                 )
             }
         }
@@ -322,16 +318,5 @@ class InboxScreenTest {
         composeRule.onNodeWithTag(MainInboxTestTags.tab(1)).performCustomAccessibilityActionWithLabel("Move right")
 
         composeRule.runOnIdle { assertEquals(listOf(otpPage, transactionsPage, personalPage), reordered) }
-    }
-
-    @Test
-    fun theReorderTipShowsOnceAndReportsItselfSeen() {
-        var seen = false
-        showTabs(showHint = true, onHintSeen = { seen = true })
-
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(MainInboxTestTags.TAB_REORDER_HINT).fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithText("Got it").performClick()
-
-        composeRule.waitUntil(5_000) { seen }
     }
 }

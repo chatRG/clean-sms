@@ -43,12 +43,6 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.absoluteValue
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.RichTooltip
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -62,7 +56,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -223,7 +216,6 @@ object MainInboxTestTags {
     fun tab(index: Int) = "main_tab_$index"
     fun tabUnread(index: Int) = "main_tab_unread_$index"
     fun tabCount(index: Int) = "main_tab_count_$index"
-    const val TAB_REORDER_HINT = "main_tab_reorder_hint"
     fun thread(id: Long) = "main_thread_$id"
     fun unreadBadge(threadId: Long) = "main_unread_badge_$threadId"
     fun otp(id: Long) = "main_otp_$id"
@@ -286,8 +278,6 @@ fun InboxScreen(
     showGroupNotice: Boolean = false,
     onGroupNoticeSeen: () -> Unit = {},
     onOpenInboxSettings: () -> Unit = {},
-    showTabReorderHint: Boolean = false,
-    onTabReorderHintSeen: () -> Unit = {},
 ) {
     if (showDeleteDialog) {
         val count = selectedThreadIds.size + selectedMessageIds.size
@@ -335,10 +325,8 @@ fun InboxScreen(
                     selectionMode = selectionMode,
                     selectionCount = selectedThreadIds.size + selectedMessageIds.size,
                     promoMuted = promoMuted,
-                    showTabReorderHint = showTabReorderHint && loaded && !groupNotice,
                     onPageSelected = onPageSelected,
                     onReorderPages = onReorderPages,
-                    onTabReorderHintSeen = onTabReorderHintSeen,
                     onSearch = { onSearchModeChange(true) },
                     onUnreadOnlyChange = onUnreadOnlyChange,
                     onOpenTrash = onOpenTrash,
@@ -544,10 +532,8 @@ private fun InboxHeader(
     selectionMode: Boolean,
     selectionCount: Int,
     promoMuted: Boolean,
-    showTabReorderHint: Boolean,
     onPageSelected: (Int) -> Unit,
     onReorderPages: (List<InboxPage>) -> Unit,
-    onTabReorderHintSeen: () -> Unit,
     onSearch: () -> Unit,
     onUnreadOnlyChange: (Boolean) -> Unit,
     onOpenTrash: () -> Unit,
@@ -634,12 +620,7 @@ private fun InboxHeader(
                     modifier = Modifier.padding(start = Spacing.Page, top = Spacing.Sm).testTag(MainInboxTestTags.UNREAD_CHIP),
                 )
             }
-            TabReorderHint(show = showTabReorderHint && !selectionMode, onSeen = onTabReorderHintSeen) {
-                InboxTabs(pages, selectedPageIndex, allThreads, otpMessages, starredItems, unreadOnly, promoMuted, onPageSelected) { newOrder ->
-                    onReorderPages(newOrder)
-                    onTabReorderHintSeen()
-                }
-            }
+            InboxTabs(pages, selectedPageIndex, allThreads, otpMessages, starredItems, unreadOnly, promoMuted, onPageSelected, onReorderPages)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
@@ -662,35 +643,6 @@ private fun GroupNotice(onSettings: () -> Unit, onDismiss: () -> Unit) {
             }
         }
     }
-}
-
-/** One-time tip, anchored under the tabs, that they can be rearranged. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TabReorderHint(show: Boolean, onSeen: () -> Unit, content: @Composable () -> Unit) {
-    val state = rememberTooltipState(isPersistent = true)
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(show) {
-        if (!show) return@LaunchedEffect
-        delay(800) // let the inbox settle first
-        try {
-            state.show()
-        } finally {
-            onSeen() // dismissing ends show() by cancelling it, so this can't follow it normally
-        }
-    }
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
-        tooltip = {
-            RichTooltip(
-                modifier = Modifier.testTag(MainInboxTestTags.TAB_REORDER_HINT),
-                title = { Text(stringResource(R.string.tab_reorder_hint_title)) },
-                action = { TextButton(onClick = { scope.launch { state.dismiss() } }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.tab_reorder_hint_ok)) } },
-            ) { Text(stringResource(R.string.tab_reorder_hint_body)) }
-        },
-        state = state,
-        enableUserInput = false,
-    ) { content() }
 }
 
 /**

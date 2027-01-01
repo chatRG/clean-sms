@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Verified brand seal: filled circle + check -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@color/notification_verified_color"
+        android:pathData="M12,2.6 a9.4,9.4 0 1 0 0,18.8 a9.4,9.4 0 1 0 0,-18.8 Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M7.6,12.3 L10.5,15.2 L16.4,9.2"
+        android:strokeColor="@color/notification_verified_check"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

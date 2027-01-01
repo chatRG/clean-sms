@@ -21,7 +21,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -36,9 +39,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -94,8 +101,20 @@ fun StatsScreen(
                     subtitle = stringResource(R.string.stats_private_note),
                 )
                 when {
-                    loadFailed -> StatsMessage(stringResource(R.string.stats_load_failed))
-                    summary == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    loadFailed -> Box(
+                        Modifier.weight(1f).fillMaxWidth().padding(bottom = 96.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        EmptyState(
+                            R.drawable.ic_info,
+                            stringResource(R.string.exp_stats_unavailable_title),
+                            stringResource(R.string.stats_load_failed),
+                        )
+                    }
+                    summary == null -> Box(
+                        Modifier.weight(1f).fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         LoadingIndicator()
                     }
                     else -> StatsContent(
@@ -120,7 +139,10 @@ private fun StatsContent(
             PeriodSelector(period, onPeriodChange)
         }
         if (summary.totalMessages == 0) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(
+                Modifier.weight(1f).fillMaxWidth().padding(bottom = 120.dp),
+                contentAlignment = Alignment.Center,
+            ) {
                 EmptyState(
                     R.drawable.ic_bar_chart,
                     stringResource(R.string.stats_empty_title),
@@ -129,8 +151,8 @@ private fun StatsContent(
             }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = Spacing.Page, top = Spacing.Lg, end = Spacing.Page, bottom = 96.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(start = Spacing.Page, top = Spacing.Xl, end = Spacing.Page, bottom = 128.dp),
                 verticalArrangement = Arrangement.spacedBy(Spacing.Xl),
             ) {
                 item { Totals(summary) }
@@ -146,45 +168,62 @@ private fun StatsContent(
 @Composable
 private fun PeriodSelector(selected: StatsPeriod, onSelected: (StatsPeriod) -> Unit) {
     val labels = listOf(
-        StatsPeriod.SEVEN_DAYS to stringResource(R.string.stats_period_7_days),
-        StatsPeriod.THIRTY_DAYS to stringResource(R.string.stats_period_30_days),
-        StatsPeriod.NINETY_DAYS to stringResource(R.string.stats_period_90_days),
-        StatsPeriod.ALL_TIME to stringResource(R.string.stats_period_all),
+        Triple(StatsPeriod.SEVEN_DAYS, R.string.stats_period_7_days, R.string.exp_stats_period_7_days),
+        Triple(StatsPeriod.THIRTY_DAYS, R.string.stats_period_30_days, R.string.exp_stats_period_30_days),
+        Triple(StatsPeriod.NINETY_DAYS, R.string.stats_period_90_days, R.string.exp_stats_period_90_days),
+        Triple(StatsPeriod.ALL_TIME, R.string.stats_period_all, R.string.exp_stats_period_all),
     )
-    ConnectedChoiceRow(
-        options = labels.map { it.first },
-        selected = selected,
-        onSelected = onSelected,
-        itemModifier = { Modifier.testTag(StatsTestTags.period(it)) },
-    ) { period, _ -> Text(labels.first { it.first == period }.second, maxLines = 1) }
+    Box(Modifier.fillMaxWidth().selectableGroup()) {
+        ConnectedChoiceRow(
+            options = labels.map { it.first },
+            selected = selected,
+            onSelected = onSelected,
+            itemModifier = { Modifier.testTag(StatsTestTags.period(it)) },
+        ) { period, checked ->
+            val entry = labels.first { it.first == period }
+            val description = stringResource(entry.third)
+            Text(
+                stringResource(entry.second),
+                style = if (checked) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+            )
+        }
+    }
 }
 
 @Composable
 private fun Totals(summary: StatsSummary) {
     val locale = rememberLocale()
-    Column {
-        Row(Modifier.fillMaxWidth()) {
-            Total(
-                value = summary.totalMessages,
-                label = stringResource(R.string.stats_messages),
-                modifier = Modifier.weight(1f),
-                valueModifier = Modifier.testTag(StatsTestTags.TOTAL_MESSAGES),
-            )
-            Total(
-                value = summary.totalThreads,
-                label = stringResource(R.string.stats_threads),
-                modifier = Modifier.weight(1f),
-                valueModifier = Modifier.testTag(StatsTestTags.TOTAL_THREADS),
-            )
-        }
-        summary.oldestMessageDate?.let { oldest ->
-            val millis = oldest.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-            Text(
-                text = stringResource(R.string.stats_since, DateFormats.dayDate(millis, locale)),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = Spacing.Sm),
-            )
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.Page, vertical = Spacing.Lg)) {
+            Row(Modifier.fillMaxWidth()) {
+                Total(
+                    value = summary.totalMessages,
+                    label = pluralStringResource(R.plurals.exp_stats_message_label, summary.totalMessages),
+                    modifier = Modifier.weight(1f),
+                    valueModifier = Modifier.testTag(StatsTestTags.TOTAL_MESSAGES),
+                )
+                Total(
+                    value = summary.totalThreads,
+                    label = pluralStringResource(R.plurals.exp_stats_thread_label, summary.totalThreads),
+                    modifier = Modifier.weight(1f),
+                    valueModifier = Modifier.testTag(StatsTestTags.TOTAL_THREADS),
+                )
+            }
+            summary.oldestMessageDate?.let { oldest ->
+                val millis = oldest.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                Text(
+                    text = stringResource(R.string.stats_since, DateFormats.dayDate(millis, locale)),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = Spacing.Md),
+                )
+            }
         }
     }
 }
@@ -202,7 +241,7 @@ private fun Total(
     LaunchedEffect(value) { counter.animateTo(value.toFloat(), spec) }
     val shown = if (counter.isRunning) counter.value.roundToInt() else value
     val locale = rememberLocale()
-    Column(modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.Xxs)) {
         Text(
             text = NumberFormat.getIntegerInstance(locale).format(shown),
             color = MaterialTheme.colorScheme.primary,
@@ -230,61 +269,79 @@ private fun ActivityChart(points: List<StatsActivityPoint>) {
     val state = rememberLazyListState()
     var selectedIndex by remember(points) { mutableIntStateOf(points.lastIndex.coerceAtLeast(0)) }
     val maxCount = points.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
+    // Headroom keeps the tallest bar off the top edge; a lone point gets extra so it reads as one bar, not a spike.
+    val scaleMax = if (points.size <= 1) maxOf(maxCount * 1.6f, 4f) else maxCount * 1.15f
     val selected = points.getOrNull(selectedIndex)
     val locale = rememberLocale()
+    val labelHeight = with(LocalDensity.current) { MaterialTheme.typography.labelSmall.lineHeight.toDp() }
+    val baselineInset = Spacing.Xs + Spacing.Sm + labelHeight
+    val baselineColor = MaterialTheme.colorScheme.outlineVariant
 
     LaunchedEffect(points) {
         if (points.isNotEmpty()) state.scrollToItem(points.lastIndex)
     }
 
     selected?.let {
+        val selectedCount = NumberFormat.getIntegerInstance(locale).format(it.count)
         Text(
-            text = stringResource(R.string.stats_activity_selection, it.accessibleLabel, NumberFormat.getIntegerInstance(locale).format(it.count)),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium.tabular(),
+            text = pluralStringResource(R.plurals.exp_stats_activity_selection, it.count, it.accessibleLabel, selectedCount),
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.bodyMediumEmphasized.tabular(),
             modifier = Modifier.padding(bottom = Spacing.Sm),
         )
     }
-    LazyRow(
-        state = state,
-        modifier = Modifier.fillMaxWidth().height(132.dp),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.Xxs),
+    Box(
+        Modifier.fillMaxWidth().height(148.dp).drawBehind {
+            val y = size.height - baselineInset.toPx()
+            drawLine(baselineColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+        }
     ) {
-        itemsIndexed(points, key = { _, point -> point.accessibleLabel }) { index, point ->
-            val selectedBar = index == selectedIndex
-            val description = stringResource(R.string.stats_activity_selection, point.accessibleLabel, point.count)
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .width(48.dp)
-                    .fillMaxHeight()
-                    .clip(MaterialTheme.shapes.medium)
-                    .rowClickable(onClick = { selectedIndex = index })
-                    .semantics { contentDescription = description }
-                    .padding(horizontal = Spacing.Sm, vertical = Spacing.Xs),
-            ) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                    // Bars grow up from the baseline with a little spring, and re-grow when the period changes
-                    val grow = remember { Animatable(0f) }
-                    val growSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-                    LaunchedEffect(point.count, maxCount) { grow.animateTo(point.count.toFloat() / maxCount, growSpec) }
-                    Box(
-                        Modifier
-                            .width(18.dp)
-                            .height((84.dp * grow.value).coerceAtLeast(3.dp))
-                            .clip(MaterialTheme.shapes.small.copy(bottomStart = CornerSize(0), bottomEnd = CornerSize(0)))
-                            .background(
-                                if (selectedBar) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.primaryContainer
-                            )
+        LazyRow(
+            state = state,
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.Xxs),
+        ) {
+            itemsIndexed(points, key = { _, point -> point.accessibleLabel }) { index, point ->
+                val selectedBar = index == selectedIndex
+                val formattedCount = NumberFormat.getIntegerInstance(locale).format(point.count)
+                val description = pluralStringResource(R.plurals.exp_stats_activity_selection, point.count, point.accessibleLabel, formattedCount)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .width(48.dp)
+                        .fillMaxHeight()
+                        .clip(MaterialTheme.shapes.medium)
+                        .rowClickable(onClick = { selectedIndex = index })
+                        .semantics { contentDescription = description }
+                        .padding(horizontal = Spacing.Xs, vertical = Spacing.Xs),
+                ) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                        // Bars grow up from the baseline with a little spring, and re-grow when the period changes
+                        val grow = remember { Animatable(0f) }
+                        val growSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+                        LaunchedEffect(point.count, scaleMax) { grow.animateTo(point.count.toFloat() / scaleMax, growSpec) }
+                        val barColor = when {
+                            point.count == 0 -> MaterialTheme.colorScheme.outlineVariant
+                            selectedBar -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.primaryContainer
+                        }
+                        val barHeight = if (point.count == 0) 2.dp else (BAR_MAX_HEIGHT * grow.value).coerceAtLeast(4.dp)
+                        Box(
+                            Modifier
+                                .width(18.dp)
+                                .height(barHeight)
+                                .clip(MaterialTheme.shapes.small.copy(bottomStart = CornerSize(0), bottomEnd = CornerSize(0)))
+                                .background(barColor)
+                        )
+                    }
+                    Text(
+                        point.label,
+                        color = if (selectedBar) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = (if (selectedBar) MaterialTheme.typography.labelSmallEmphasized else MaterialTheme.typography.labelSmall).tabular(),
+                        maxLines = 1,
+                        modifier = Modifier.padding(top = Spacing.Sm),
                     )
                 }
-                Text(
-                    point.label,
-                    color = if (selectedBar) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = (if (selectedBar) MaterialTheme.typography.labelSmallEmphasized else MaterialTheme.typography.labelSmall).tabular(),
-                    modifier = Modifier.padding(top = Spacing.Sm),
-                )
             }
         }
     }
@@ -301,7 +358,7 @@ private fun CategorySection(summary: StatsSummary) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(
                     categoryLabel(stats.category),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
@@ -324,9 +381,9 @@ private fun CategorySection(summary: StatsSummary) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = Spacing.Sm)
-                    .height(Spacing.Sm)
-                    .clip(MaterialTheme.shapes.extraSmall)
-                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .height(6.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                     .testTag(StatsTestTags.category(stats.category)),
             ) {
                 val fill by animateFloatAsState(fraction, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "categoryShare")
@@ -344,22 +401,28 @@ private fun CategorySection(summary: StatsSummary) {
 
 @Composable
 private fun NumberSection(summary: StatsSummary) {
+    val rows = listOf(
+        stringResource(R.string.stats_received) to summary.receivedMessages,
+        stringResource(R.string.stats_sent) to summary.sentMessages,
+        stringResource(R.string.stats_unread) to summary.unreadMessages,
+        stringResource(R.string.stats_otps) to summary.otpMessages,
+        stringResource(R.string.stats_spam) to summary.spamMessages,
+    )
     Column {
         SectionTitle(stringResource(R.string.stats_more_numbers))
         Spacer(Modifier.height(Spacing.Sm))
-        MetricRow(stringResource(R.string.stats_received), summary.receivedMessages)
-        MetricRow(stringResource(R.string.stats_sent), summary.sentMessages)
-        MetricRow(stringResource(R.string.stats_unread), summary.unreadMessages)
-        MetricRow(stringResource(R.string.stats_otps), summary.otpMessages)
-        MetricRow(stringResource(R.string.stats_spam), summary.spamMessages)
+        rows.forEachIndexed { index, (label, value) ->
+            MetricRow(label, value)
+            if (index != rows.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
     }
 }
 
 @Composable
 private fun MetricRow(label: String, value: Int) {
     val locale = rememberLocale()
-    Row(Modifier.fillMaxWidth().padding(vertical = Spacing.Sm), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth().padding(vertical = Spacing.Md), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         Text(
             NumberFormat.getIntegerInstance(locale).format(value),
             style = MaterialTheme.typography.bodyLargeEmphasized.tabular(),
@@ -399,13 +462,6 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun StatsMessage(message: String) {
-    Box(Modifier.fillMaxSize().padding(Spacing.Xxl), contentAlignment = Alignment.Center) {
-        Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
 private fun categoryLabel(category: MessageCategory): String = stringResource(
     when (category) {
         MessageCategory.PERSONAL -> R.string.category_personal
@@ -430,3 +486,5 @@ private fun hourRange(hour: Int, is24Hour: Boolean, locale: Locale): String {
     )
     return "${formatted(hour)}–${formatted(hour + 1)}"
 }
+
+private val BAR_MAX_HEIGHT = 84.dp

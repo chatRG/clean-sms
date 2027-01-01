@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Highlights / Money (Expressive polish) -->
+    <string name="exp_stats_highlights_note">Read from your messages on this device. Tap an entry to check it.</string>
+    <string name="exp_stats_highlights_empty_title">Nothing to highlight yet</string>
+    <string name="exp_stats_highlights_empty_body">Bank and card alerts on this phone will appear here as spending, balances and recent transactions.</string>
+    <string name="exp_stats_highlights_unavailable_title">Can’t load Highlights</string>
+    <string name="exp_stats_money_subtitle">Read from messages on this device</string>
+    <string name="exp_stats_money_unavailable_title">Can’t load Money</string>
+
+    <!-- Stats (Expressive polish) -->
+    <string name="exp_stats_unavailable_title">Can’t load stats</string>
+    <string name="exp_stats_period_7_days">Last 7 days</string>
+    <string name="exp_stats_period_30_days">Last 30 days</string>
+    <string name="exp_stats_period_90_days">Last 90 days</string>
+    <string name="exp_stats_period_all">All time</string>
+    <plurals name="exp_stats_message_label">
+        <item quantity="one">Message</item>
+        <item quantity="other">Messages</item>
+    </plurals>
+    <plurals name="exp_stats_thread_label">
+        <item quantity="one">Thread</item>
+        <item quantity="other">Threads</item>
+    </plurals>
+    <plurals name="exp_stats_activity_selection">
+        <item quantity="one">%1$s · %2$s message</item>
+        <item quantity="other">%1$s · %2$s messages</item>
+    </plurals>
+</resources>

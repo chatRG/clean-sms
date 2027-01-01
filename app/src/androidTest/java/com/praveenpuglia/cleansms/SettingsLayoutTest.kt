@@ -88,6 +88,16 @@ class SettingsLayoutTest {
     }
 
     @Test
+    fun mainScreenOpensStats() {
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            composeRule.onNodeWithTag(SettingsTestTags.STATS).performScrollTo().assertIsDisplayed().performClick()
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(SettingsTestTags.STATS).fetchSemanticsNodes().isEmpty() }
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("Stats for nerds").fetchSemanticsNodes().isNotEmpty() }
+            composeRule.onNodeWithText("Stats for nerds").assertIsDisplayed()
+        }
+    }
+
+    @Test
     fun tipShowsTheUpiQrCodeAndCopiesTheUpiId() {
         ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
             composeRule.onNodeWithText("Support Clean SMS").performScrollTo().performClick()

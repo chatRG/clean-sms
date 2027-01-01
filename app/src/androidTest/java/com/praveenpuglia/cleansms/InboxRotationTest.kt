@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -65,12 +66,15 @@ class InboxRotationTest {
     fun selectedTabAndUnreadFilterSurviveRecreation() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             composeRule.onNodeWithText("Personal").performClick()
-            composeRule.onNodeWithTag(MainInboxTestTags.MORE).performClick()
-            composeRule.onNodeWithText("Unread only").performClick()
-            composeRule.onNodeWithTag(MainInboxTestTags.UNREAD_CHIP).assertIsDisplayed()
+            composeRule.onNodeWithText("Search").performClick()
+            composeRule.onNodeWithTag(MainInboxTestTags.UNREAD_CHIP).assertIsDisplayed().performClick()
 
             scenario.recreate()
 
+            // Search mode and the unread filter survive; closing search returns to the tab still filtered
+            composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_INPUT).assertIsDisplayed()
+            composeRule.onNodeWithTag(MainInboxTestTags.UNREAD_CHIP).assertIsDisplayed()
+            composeRule.onNodeWithContentDescription("Close search").performClick()
             composeRule.onNodeWithTag(MainInboxTestTags.tab(1)).assertIsSelected()
             composeRule.onNodeWithTag(MainInboxTestTags.UNREAD_CHIP).assertIsDisplayed()
         }
@@ -79,7 +83,7 @@ class InboxRotationTest {
     @Test
     fun searchQuerySurvivesRecreation() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            composeRule.onNodeWithTag(MainInboxTestTags.SEARCH).performClick()
+            composeRule.onNodeWithText("Search").performClick()
             composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_INPUT).performTextReplacement("Rotation")
 
             scenario.recreate()

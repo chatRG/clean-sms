@@ -32,7 +32,7 @@ class InboxScreenTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun enteringAndLeavingSelectionKeepsTheHeaderHeightAndOffersAWayOut() {
+    fun selectionShowsTheHeaderWithCountAndAWayOutThenRestoresTheInbox() {
         val pages = listOf(InboxPage.CategoryPage(MessageCategory.PERSONAL))
         val thread = ThreadItem(10, "+919876543210", 3, "Call me", contactName = "Mom", category = MessageCategory.PERSONAL)
         var selecting by mutableStateOf(false)
@@ -53,16 +53,19 @@ class InboxScreenTest {
                 )
             }
         }
-        val idle = composeRule.onNodeWithTag(MainInboxTestTags.HEADER).getBoundsInRoot()
+        // No top bar outside selection: the tabs and the list lead the screen
+        composeRule.onNodeWithTag(MainInboxTestTags.HEADER).assertDoesNotExist()
+        composeRule.onNodeWithTag(MainInboxTestTags.TABS).assertIsDisplayed()
+        composeRule.onNodeWithTag(MainInboxTestTags.thread(10)).assertIsDisplayed()
 
         selecting = true
+        composeRule.onNodeWithTag(MainInboxTestTags.HEADER).assertIsDisplayed()
         composeRule.onNodeWithText("1 selected").assertIsDisplayed()
-        // The tabs and list below must not jump: the header keeps its height without the search and menu buttons
-        assertEquals(idle.bottom.value, composeRule.onNodeWithTag(MainInboxTestTags.HEADER).getBoundsInRoot().bottom.value, 0.5f)
+        composeRule.onNodeWithContentDescription("Exit selection").assertIsDisplayed().performClick()
 
-        composeRule.onNodeWithContentDescription("Exit selection").performClick()
-        composeRule.onNodeWithText("Messages").assertIsDisplayed()
-        assertEquals(idle.bottom.value, composeRule.onNodeWithTag(MainInboxTestTags.HEADER).getBoundsInRoot().bottom.value, 0.5f)
+        composeRule.onNodeWithTag(MainInboxTestTags.HEADER).assertDoesNotExist()
+        composeRule.onNodeWithTag(MainInboxTestTags.TABS).assertIsDisplayed()
+        composeRule.onNodeWithTag(MainInboxTestTags.thread(10)).assertIsDisplayed()
     }
 
     @Test
@@ -164,8 +167,8 @@ class InboxScreenTest {
         }
 
         composeRule.onNodeWithTag(MainInboxTestTags.tab(0)).assertIsSelected()
-        // The title and first tab's label both start 20dp in, like the back arrow on other screens
-        assertEquals(20f, composeRule.onNodeWithText("Messages").getBoundsInRoot().left.value, 0.5f)
+        // The top app bar is gone, so the tabs lead the screen; their first label starts 20dp in
+        composeRule.onNodeWithText("Messages").assertDoesNotExist()
         assertEquals(20f, composeRule.onNodeWithText("All", useUnmergedTree = true).getBoundsInRoot().left.value, 0.5f)
         composeRule.onNodeWithTag(MainInboxTestTags.message(30)).assertIsDisplayed()
         composeRule.onNodeWithTag(MainInboxTestTags.tabUnread(0), useUnmergedTree = true).assertDoesNotExist()

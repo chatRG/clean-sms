@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -121,9 +122,11 @@ class SenderRulesTest {
             select(thread, SenderRule.BLOCKED)
             composeRule.onNodeWithTag(SenderMenuTestTags.BLOCK_CONFIRM).performClick()
             composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(MainInboxTestTags.thread(thread)).fetchSemanticsNodes().isEmpty() }
-
-            composeRule.onNodeWithTag(MainInboxTestTags.MORE).performClick()
-            composeRule.onNodeWithTag(MainInboxTestTags.BLOCKED).performClick()
+        }
+        // Trash, Blocked and Stats moved from the inbox menu into Settings
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            waitForTag(SettingsTestTags.BLOCKED)
+            composeRule.onNodeWithTag(SettingsTestTags.BLOCKED).performScrollTo().performClick()
             waitForTag(BlockedTestTags.row(NEWER))
             composeRule.onNodeWithTag(BlockedTestTags.unblock(NEWER)).performClick()
             waitForText("Nobody's blocked")

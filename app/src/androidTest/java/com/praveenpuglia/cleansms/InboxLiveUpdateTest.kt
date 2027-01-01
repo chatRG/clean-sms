@@ -188,7 +188,7 @@ class InboxLiveUpdateTest {
         insertInbox(LIVE_SENDER, "Unread from search", read = 0)
         val id = idFor(LIVE_SENDER)
         ActivityScenario.launch(MainActivity::class.java).use {
-            composeRule.onNodeWithTag(MainInboxTestTags.SEARCH).performClick()
+            composeRule.onNodeWithText("Search").performClick()
             composeRule.waitUntil(timeoutMillis = 5_000) {
                 composeRule.onAllNodesWithTag(MainInboxTestTags.messageUnread(id), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             }

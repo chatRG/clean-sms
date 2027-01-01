@@ -6,12 +6,11 @@ import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.praveenpuglia.cleansms.ui.inbox.MainInboxTestTags
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -63,7 +62,8 @@ class BackButtonPlacementTest {
 
     @Test
     fun inboxSearch() = assertBackAtKeyline(Intent(context, MainActivity::class.java), "Close search") {
-        composeRule.onNodeWithTag(MainInboxTestTags.SEARCH).performClick()
+        // Search lives in the bottom navigation now.
+        composeRule.onNodeWithText("Search").performClick()
     }
 
     private fun assertBackAtKeyline(intent: Intent, description: String = "Back", open: () -> Unit = {}) {

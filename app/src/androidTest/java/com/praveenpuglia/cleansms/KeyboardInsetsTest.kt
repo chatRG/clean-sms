@@ -12,6 +12,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -117,7 +118,7 @@ class KeyboardInsetsTest {
     @Test
     fun inboxSearchResultsEndAboveKeyboard() {
         ActivityScenario.launch<Activity>(Intent(context, MainActivity::class.java)).use { scenario ->
-            composeRule.onNodeWithTag(MainInboxTestTags.SEARCH).performClick()
+            composeRule.onNodeWithText("Search").performClick()
             composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_INPUT).performClick()
             val imeTop = awaitKeyboardTop(scenario)
             assertAbove(imeTop, "search field", composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_INPUT))

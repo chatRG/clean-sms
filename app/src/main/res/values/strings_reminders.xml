@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminders_title">Reminders</string>
+    <string name="reminders_tab_upcoming">Upcoming</string>
+    <string name="reminders_tab_done">Done</string>
+    <plurals name="reminders_count">
+        <item quantity="one">%d reminder</item>
+        <item quantity="other">%d reminders</item>
+    </plurals>
+    <plurals name="reminders_done_count">
+        <item quantity="one">%d done</item>
+        <item quantity="other">%d done</item>
+    </plurals>
+    <string name="reminders_mark_done">Mark as done</string>
+    <string name="reminders_restore">Restore</string>
+    <string name="reminders_open">Open</string>
+    <string name="reminders_open_content_description">Open message for %1$s</string>
+    <string name="reminders_day_no_items">no reminders</string>
+    <string name="reminders_overdue">Overdue</string>
+    <string name="reminders_total_content_description">Total %1$s</string>
+    <string name="reminders_empty_title">No reminders yet</string>
+    <string name="reminders_empty_body">Bills, deliveries and appointments mentioned in your messages will show up here, with their dates.</string>
+    <string name="reminders_done_empty_title">Nothing done yet</string>
+    <string name="reminders_done_empty_body">Reminders you mark as done will collect here.</string>
+    <string name="reminders_load_failed_title">Can’t load reminders</string>
+    <string name="reminders_load_failed_body">Check that Clean SMS can read your messages.</string>
+    <string name="reminders_loading">Reading your messages…</string>
+    <string name="reminders_today">Today</string>
+    <string name="reminders_tomorrow">Tomorrow</string>
+</resources>

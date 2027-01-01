@@ -27,7 +27,7 @@ object ReminderParser {
     private const val MAX_PAST_DAYS = 45L
     private const val MAX_FUTURE_DAYS = 270L
 
-    private const val MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+    private const val MONTH = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
     private const val DAY = "([0-3]?\\d)(?:st|nd|rd|th)?"
     private const val YEAR = "(\\d{4}|\\d{2})"
 
@@ -164,8 +164,8 @@ object ReminderParser {
 
     private fun kindOf(around: String): ReminderKind? = when {
         deliveryWords.any { it in around } -> ReminderKind.DELIVERY
-        paymentWords.any { it in around } || dueWord.containsMatchIn(around) -> ReminderKind.PAYMENT
         expiryWords.any { it in around } -> ReminderKind.EXPIRY
+        paymentWords.any { it in around } || dueWord.containsMatchIn(around) -> ReminderKind.PAYMENT
         eventWords.any { it in around } -> ReminderKind.EVENT
         else -> null
     }

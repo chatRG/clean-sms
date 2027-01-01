@@ -2,6 +2,8 @@ package com.praveenpuglia.cleansms.ui.onboarding
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +52,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.praveenpuglia.cleansms.R
 import com.praveenpuglia.cleansms.ui.adaptive.readableWidth
+import com.praveenpuglia.cleansms.ui.rememberReducedMotion
+import com.praveenpuglia.cleansms.ui.stampSpatialSpec
 import com.praveenpuglia.cleansms.ui.theme.Spacing
 
 data class OnboardingUiState(
@@ -87,10 +91,13 @@ fun OnboardingScreen(
             ) {
                 Spacer(Modifier.height(Spacing.Xxl))
                 val logoDescription = stringResource(R.string.onboarding_logo_description)
-                // The logo lands on a soft burst that spins into place: a friendly hello, once
-                val entrance = remember { Animatable(0f) }
-                val entranceSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
-                LaunchedEffect(Unit) { entrance.animateTo(1f, entranceSpec) }
+                // The logo lands on a soft burst that spins into place: a friendly hello, once, in ~190ms
+                val reducedMotion = rememberReducedMotion()
+                val entrance = remember { Animatable(if (reducedMotion) 1f else 0f) }
+                val entranceSpec = spring<Float>(dampingRatio = 0.8f, stiffness = 700f)
+                LaunchedEffect(Unit) {
+                    if (reducedMotion) entrance.snapTo(1f) else entrance.animateTo(1f, entranceSpec)
+                }
                 Box(contentAlignment = Alignment.Center) {
                 Box(
                     Modifier
@@ -233,7 +240,12 @@ private fun SetupStep(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
             ) {
                 // The step number turns into a check stamped on a cookie shape once the step is done
-                val done by animateFloatAsState(if (completed) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "stepDone")
+                val reducedMotion = rememberReducedMotion()
+                val done by animateFloatAsState(
+                    if (completed) 1f else 0f,
+                    if (reducedMotion) snap() else stampSpatialSpec(),
+                    label = "stepDone",
+                )
                 val density = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1f)) {
                     Box(

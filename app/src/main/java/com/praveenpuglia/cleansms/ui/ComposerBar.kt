@@ -97,7 +97,7 @@ fun ComposerBar(
             )
         }
         // The send arrow springs up when there's something to send, and the button squares off when pressed
-        val ready by animateFloatAsState(if (sendEnabled) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "sendReady")
+        val ready by animateFloatAsState(if (sendEnabled) 1f else 0f, snappySpatialSpec(), label = "sendReady")
         FilledIconButton(
             onClick = onSend,
             enabled = sendEnabled,
@@ -147,13 +147,13 @@ private fun PillField(lip: (@Composable () -> Unit)?, modifier: Modifier, conten
             AnimatedVisibility(
                 visibleState = lipState,
                 enter = expandVertically(
-                    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                    animationSpec = snappySpatialSpec(),
                     expandFrom = Alignment.Bottom,
-                ) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                ) + fadeIn(quickEffectsSpec()),
                 exit = shrinkVertically(
-                    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                    animationSpec = snappySpatialSpec(),
                     shrinkTowards = Alignment.Bottom,
-                ) + fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                ) + fadeOut(quickEffectsSpec()),
                 modifier = Modifier
                     .align(Alignment.End)
                     .padding(end = LIP_END_INSET)

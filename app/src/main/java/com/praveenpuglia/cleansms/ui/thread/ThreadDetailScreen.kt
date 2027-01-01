@@ -71,10 +71,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -131,11 +131,15 @@ import com.praveenpuglia.cleansms.ui.components.AppIconButton
 import com.praveenpuglia.cleansms.ui.newmessage.smsCounter
 import com.praveenpuglia.cleansms.ui.rememberIs24Hour
 import com.praveenpuglia.cleansms.ui.rememberLocale
+import com.praveenpuglia.cleansms.ui.rememberReducedMotion
 import com.praveenpuglia.cleansms.ui.rememberShowSimBadge
+import com.praveenpuglia.cleansms.ui.quickEffectsSpec
 import com.praveenpuglia.cleansms.ui.rowClickable
+import com.praveenpuglia.cleansms.ui.snappyEffectsSpec
+import com.praveenpuglia.cleansms.ui.snappySpatialSpec
+import com.praveenpuglia.cleansms.ui.stampSpatialSpec
 import com.praveenpuglia.cleansms.ui.theme.Spacing
 import com.praveenpuglia.cleansms.ui.theme.tabular
-import kotlinx.coroutines.delay
 import java.util.Locale
 
 object ThreadDetailTestTags {
@@ -341,9 +345,9 @@ fun ThreadDetailScreen(
                             is MessageListItem.MessageItem -> item(key = "message:${item.message.id}") {
                                 MessageBubble(
                                     modifier = Modifier.animateItem(
-                                        fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-                                        placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                                        fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                        fadeInSpec = snappyEffectsSpec(),
+                                        placementSpec = snappySpatialSpec(),
+                                        fadeOutSpec = quickEffectsSpec(),
                                     ),
                                     message = item.message,
                                     highlighted = item.message.id == highlightedMessageId,
@@ -375,8 +379,8 @@ fun ThreadDetailScreen(
                     Box(Modifier.fillMaxWidth().heightIn(min = if (selecting) composerHeight else 0.dp)) {
                         this@Column.AnimatedVisibility(
                             visible = !selecting,
-                            enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
-                            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+                            enter = fadeIn(snappyEffectsSpec()),
+                            exit = fadeOut(quickEffectsSpec()),
                         ) {
                             Box(Modifier.onSizeChanged { composerHeight = with(density) { it.height.toDp() } }) {
                                 MessageComposer(
@@ -612,7 +616,7 @@ private fun MessageBubble(
     val layoutDirection = LocalLayoutDirection.current
     val rtl = layoutDirection == LayoutDirection.Rtl
     val checkShift = if (incoming == rtl) SELECTION_CHECK_OFFSET else -SELECTION_CHECK_OFFSET
-    val colorSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
+    val colorSpec = quickEffectsSpec<Color>()
     // Both bubble colours sit at the same tone as the selected row behind them, so a selected bubble turns to surface
     val baseColor by animateColorAsState(
         when { selected -> colors.surface; incoming -> colors.surfaceContainerHigh; else -> colors.primaryContainer }, colorSpec, label = "bubble",
@@ -620,17 +624,21 @@ private fun MessageBubble(
     val contentColor by animateColorAsState(
         when { selected -> colors.onSurface; incoming -> colors.onSurface; else -> colors.onPrimaryContainer }, colorSpec, label = "bubbleContent",
     )
-    val selection by animateFloatAsState(if (selected) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "messageSelection")
+    val selection = animateFloatAsState(if (selected) 1f else 0f, stampSpatialSpec(), label = "messageSelection")
+    val reducedMotion = rememberReducedMotion()
     val highlight = remember(message.id) { Animatable(0f) }
-    val pulse = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    // One quick 140ms-in/140ms-out pulse: long enough to find the message, short enough not to hold
+    // the interaction; with reduced motion it finishes at once without drawing anything.
     LaunchedEffect(highlighted) {
         if (highlighted) {
-            delay(80)
-            repeat(2) {
-                highlight.animateTo(1f, pulse)
-                highlight.animateTo(0f, pulse)
+            if (reducedMotion) {
+                highlight.snapTo(0f)
+                onHighlightFinished()
+            } else {
+                highlight.animateTo(1f, snappyEffectsSpec())
+                highlight.animateTo(0f, snappyEffectsSpec())
+                onHighlightFinished()
             }
-            onHighlightFinished()
         }
     }
 
@@ -680,11 +688,19 @@ private fun MessageBubble(
                         .padding(top = if (spam) Spacing.Md else 0.dp),
                 ) {
                     Surface(
-                        color = lerp(baseColor, MaterialTheme.colorScheme.primary, highlight.value * 0.32f),
+                        color = baseColor,
                         // Large rounded bubbles with one tight corner pointing at who sent it
                         shape = bubbleShape(incoming, BUBBLE_CORNER, BUBBLE_TUCK),
                     ) {
-                        Box {
+                        Box(
+                            Modifier.drawBehind {
+                                // Highlight pulse drawn at 32% primary behind the content: identical to a
+                                // 32% lerp of the bubble colour, but read in the draw phase so no
+                                // recomposition or extra layer per frame.
+                                val alpha = highlight.value * 0.32f
+                                if (alpha > 0f) drawRect(colors.primary, alpha = alpha)
+                            },
+                        ) {
                             val topPadding = if (spam) Spacing.Lg else Spacing.Md
                             Column(Modifier.padding(start = Spacing.Lg, top = topPadding, end = Spacing.Lg, bottom = Spacing.Sm)) {
                                 // Only the text makes room for the menu's dots; the time row keeps the bubble's edge
@@ -778,7 +794,7 @@ private fun MessageBubble(
                         SpamBadge(
                             Modifier
                                 .align(Alignment.TopStart)
-                                .offset { IntOffset(x = (badgeShift * selection).roundToPx(), y = 0) } // out of the check's way
+                                .offset { IntOffset(x = (badgeShift * selection.value).roundToPx(), y = 0) } // out of the check's way
                                 .graphicsLayer { translationY = -size.height / 2f },
                         )
                     }

@@ -29,7 +29,10 @@ import com.praveenpuglia.cleansms.ThreadItem
 import com.praveenpuglia.cleansms.ui.EmptyState
 import com.praveenpuglia.cleansms.ui.components.ScreenHeader
 import com.praveenpuglia.cleansms.ui.inbox.InboxAvatar
+import com.praveenpuglia.cleansms.ui.quickEffectsSpec
 import com.praveenpuglia.cleansms.ui.rowClickable
+import com.praveenpuglia.cleansms.ui.snappyEffectsSpec
+import com.praveenpuglia.cleansms.ui.snappySpatialSpec
 import com.praveenpuglia.cleansms.ui.theme.Spacing
 
 /** A conversation with a blocked sender, or just the sender when it has none. */
@@ -55,9 +58,9 @@ fun BlockedScreen(items: List<BlockedItem>?, onOpen: (ThreadItem) -> Unit, onUnb
                             onOpen,
                             onUnblock,
                             Modifier.animateItem(
-                                fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-                                placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                                fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                fadeInSpec = snappyEffectsSpec(),
+                                placementSpec = snappySpatialSpec(),
+                                fadeOutSpec = quickEffectsSpec(),
                             ),
                         )
                     }

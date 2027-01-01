@@ -27,9 +27,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -40,6 +44,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.praveenpuglia.cleansms.R
 import com.praveenpuglia.cleansms.ui.components.AppIconButton
@@ -57,10 +62,12 @@ fun RowScope.SelectionHeader(
     title: @Composable () -> Unit,
     actions: @Composable RowScope.() -> Unit,
 ) {
-    val roll = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>()
-    val grow = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    val fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-    val fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val roll = snappySpatialSpec<IntOffset>()
+    val grow = snappySpatialSpec<Float>()
+    val fadeOutSpec = quickEffectsSpec<Float>()
+    val fadeInSpec = snappyEffectsSpec<Float>()
+    // A fixed 120ms size settle instead of the motion scheme's slower default spring
+    val sizeTransform = SizeTransform(clip = false, sizeAnimationSpec = { _, _ -> snappySpatialSpec<IntSize>() })
     fun fadeThroughEnter(fromStart: Boolean) =
         fadeIn(fadeInSpec) + scaleIn(grow, initialScale = 0.92f, transformOrigin = TransformOrigin(if (fromStart) 0f else 1f, 0.5f))
     AnimatedContent(
@@ -72,7 +79,7 @@ fun RowScope.SelectionHeader(
                     .togetherWith(slideOutVertically(roll) { if (up) -it else it } + fadeOut(fadeOutSpec))
             } else {
                 fadeThroughEnter(fromStart = true).togetherWith(fadeOut(fadeOutSpec))
-            }.using(SizeTransform(clip = false))
+            }.using(sizeTransform)
         },
         contentAlignment = Alignment.CenterStart,
         modifier = Modifier.weight(1f),
@@ -90,7 +97,7 @@ fun RowScope.SelectionHeader(
     }
     AnimatedContent(
         targetState = selectionCount > 0,
-        transitionSpec = { fadeThroughEnter(fromStart = false).togetherWith(fadeOut(fadeOutSpec)).using(SizeTransform(clip = false)) },
+        transitionSpec = { fadeThroughEnter(fromStart = false).togetherWith(fadeOut(fadeOutSpec)).using(sizeTransform) },
         contentAlignment = Alignment.CenterEnd,
         label = "headerActions",
     ) { selecting ->
@@ -122,14 +129,14 @@ fun SelectionToolbar(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it * 2 } + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
-        exit = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it * 2 } + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+        enter = slideInVertically(snappySpatialSpec<IntOffset>()) { it * 2 } + fadeIn(snappyEffectsSpec<Float>()),
+        exit = slideOutVertically(snappySpatialSpec<IntOffset>()) { it * 2 } + fadeOut(quickEffectsSpec<Float>()),
         modifier = modifier,
     ) {
         HorizontalFloatingToolbar(expanded = true, colors = FloatingToolbarDefaults.standardFloatingToolbarColors()) {
             // Once everything is selected the same button deselects: it fills in and swaps to the deselect icon
             IconToggleButton(checked = allSelected, onCheckedChange = { onSelectAll() }, shapes = IconButtonDefaults.toggleableShapes()) {
-                Crossfade(allSelected, animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(), label = "selectAll") { all ->
+                Crossfade(allSelected, animationSpec = quickEffectsSpec<Float>(), label = "selectAll") { all ->
                     Icon(
                         painterResource(if (all) R.drawable.ic_deselect else R.drawable.ic_select_all),
                         contentDescription = stringResource(if (all) R.string.deselect_all_content_description else R.string.select_all_content_description),
@@ -151,7 +158,7 @@ fun SelectableRowSurface(
 ) {
     val color by animateColorAsState(
         if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0f),
-        MaterialTheme.motionScheme.fastEffectsSpec(),
+        quickEffectsSpec<Color>(),
         label = "rowSelection",
     )
     Surface(
@@ -166,13 +173,31 @@ fun SelectableRowSurface(
 @Composable
 fun SelectionCheck(progress: Float, modifier: Modifier = Modifier, iconSize: Dp = 24.dp) {
     if (progress <= 0.01f) return
+    SelectionCheckSurface({ progress }, modifier, iconSize)
+}
+
+/**
+ * The same check driven by an animation state instead of a plain Float: the caller doesn't read the
+ * state in composition per frame, and the transform updates in the graphics layer only. Existence
+ * still tracks whether the check has started showing, so an unselected row removes the node as before.
+ */
+@Composable
+fun SelectionCheck(progress: State<Float>, modifier: Modifier = Modifier, iconSize: Dp = 24.dp) {
+    val shown by remember(progress) { derivedStateOf { progress.value > 0.01f } }
+    if (!shown) return
+    SelectionCheckSurface({ progress.value }, modifier, iconSize)
+}
+
+@Composable
+private fun SelectionCheckSurface(progress: () -> Float, modifier: Modifier, iconSize: Dp) {
     Surface(
         color = MaterialTheme.colorScheme.primary,
         shape = MaterialShapes.Cookie9Sided.toShape(),
         modifier = modifier.graphicsLayer {
-            scaleX = progress
-            scaleY = progress
-            rotationZ = (1f - progress) * -120f
+            val p = progress()
+            scaleX = p
+            scaleY = p
+            rotationZ = (1f - p) * -120f
         },
     ) {
         Icon(

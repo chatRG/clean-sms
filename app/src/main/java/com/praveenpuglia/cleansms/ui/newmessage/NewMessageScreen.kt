@@ -65,7 +65,9 @@ import com.praveenpuglia.cleansms.ui.SmsCounterLabel
 import com.praveenpuglia.cleansms.ui.adaptive.readableWidth
 import com.praveenpuglia.cleansms.ui.components.AppIconButton
 import com.praveenpuglia.cleansms.ui.components.ScreenHeader
+import com.praveenpuglia.cleansms.ui.quickEffectsSpec
 import com.praveenpuglia.cleansms.ui.rowClickable
+import com.praveenpuglia.cleansms.ui.snappyEffectsSpec
 import com.praveenpuglia.cleansms.ui.theme.Spacing
 import kotlinx.coroutines.flow.collectLatest
 
@@ -272,11 +274,11 @@ private fun RecipientRow(
     val placeholder = stringResource(R.string.exp_thread_recipient_hint)
     val scroll = rememberScrollState()
     // Show the newest chip and the input after it: follow the row's end whenever its width changes.
-    LaunchedEffect(scroll) { snapshotFlow { scroll.maxValue }.collectLatest { scroll.animateScrollTo(it) } }
+    LaunchedEffect(scroll) { snapshotFlow { scroll.maxValue }.collectLatest { scroll.animateScrollTo(it, snappyEffectsSpec()) } }
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val colors = MaterialTheme.colorScheme
-    val colorSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
+    val colorSpec = quickEffectsSpec<Color>()
     val container by animateColorAsState(
         if (focused) colors.surfaceContainerHighest else colors.surfaceContainerHigh,
         colorSpec,

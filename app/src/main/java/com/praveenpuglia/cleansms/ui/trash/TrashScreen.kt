@@ -58,7 +58,10 @@ import com.praveenpuglia.cleansms.ui.SelectionToolbar
 import com.praveenpuglia.cleansms.ui.components.AppIconButton
 import com.praveenpuglia.cleansms.ui.components.ScreenHeader
 import com.praveenpuglia.cleansms.ui.inbox.InboxAvatar
+import com.praveenpuglia.cleansms.ui.quickEffectsSpec
 import com.praveenpuglia.cleansms.ui.rowClickable
+import com.praveenpuglia.cleansms.ui.snappyEffectsSpec
+import com.praveenpuglia.cleansms.ui.snappySpatialSpec
 import com.praveenpuglia.cleansms.ui.thread.MessagePreview
 import com.praveenpuglia.cleansms.ui.theme.Spacing
 
@@ -187,9 +190,9 @@ fun TrashScreen(
                             val id = item.entry.id
                             Box(
                                 Modifier.animateItem(
-                                    fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-                                    placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                                    fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                    fadeInSpec = snappyEffectsSpec(),
+                                    placementSpec = snappySpatialSpec(),
+                                    fadeOutSpec = quickEffectsSpec(),
                                 )
                             ) {
                                 TrashRow(item, id in selected, onClick = { if (selecting) toggle(id) else onOpen(item) }, onLongClick = { selectedIds = selected + id })

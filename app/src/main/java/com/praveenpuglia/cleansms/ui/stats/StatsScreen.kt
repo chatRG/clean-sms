@@ -2,6 +2,7 @@ package com.praveenpuglia.cleansms.ui.stats
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +24,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +43,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -59,7 +63,9 @@ import com.praveenpuglia.cleansms.ui.components.BulletList
 import com.praveenpuglia.cleansms.ui.components.ScreenHeader
 import com.praveenpuglia.cleansms.ui.rememberIs24Hour
 import com.praveenpuglia.cleansms.ui.rememberLocale
+import com.praveenpuglia.cleansms.ui.rememberReducedMotion
 import com.praveenpuglia.cleansms.ui.rowClickable
+import com.praveenpuglia.cleansms.ui.snappyEffectsSpec
 import com.praveenpuglia.cleansms.ui.theme.Spacing
 import com.praveenpuglia.cleansms.ui.theme.tabular
 import java.text.NumberFormat
@@ -235,15 +241,18 @@ private fun Total(
     modifier: Modifier = Modifier,
     valueModifier: Modifier = Modifier,
 ) {
-    // Counts up to the total when it first shows (and glides when the period changes)
-    val counter = remember { Animatable(0f) }
-    val spec = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
-    LaunchedEffect(value) { counter.animateTo(value.toFloat(), spec) }
-    val shown = if (counter.isRunning) counter.value.roundToInt() else value
+    // Show the total immediately, then glide briefly when it changes (e.g. a new period)
+    val reducedMotion = rememberReducedMotion()
+    val counter = remember { Animatable(value.toFloat()) }
+    LaunchedEffect(value) {
+        if (reducedMotion) counter.snapTo(value.toFloat()) else counter.animateTo(value.toFloat(), snappyEffectsSpec())
+    }
+    val shown by remember { derivedStateOf { counter.value.roundToInt() } }
     val locale = rememberLocale()
+    val format = remember(locale) { NumberFormat.getIntegerInstance(locale) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.Xxs)) {
         Text(
-            text = NumberFormat.getIntegerInstance(locale).format(shown),
+            text = format.format(shown),
             color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.displaySmallEmphasized.tabular(),
             modifier = valueModifier,
@@ -266,6 +275,7 @@ private fun ActivitySection(summary: StatsSummary) {
 
 @Composable
 private fun ActivityChart(points: List<StatsActivityPoint>) {
+    val reducedMotion = rememberReducedMotion()
     val state = rememberLazyListState()
     var selectedIndex by remember(points) { mutableIntStateOf(points.lastIndex.coerceAtLeast(0)) }
     val maxCount = points.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
@@ -316,21 +326,28 @@ private fun ActivityChart(points: List<StatsActivityPoint>) {
                         .padding(horizontal = Spacing.Xs, vertical = Spacing.Xs),
                 ) {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                        // Bars grow up from the baseline with a little spring, and re-grow when the period changes
-                        val grow = remember { Animatable(0f) }
-                        val growSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-                        LaunchedEffect(point.count, scaleMax) { grow.animateTo(point.count.toFloat() / scaleMax, growSpec) }
+                        // Bars rise once in ~140ms via a draw-only scaleY; no per-frame relayout and
+                        // no multi-second spring. Reduced motion shows them at full height at once.
+                        val targetFraction = (point.count.toFloat() / scaleMax).coerceIn(0f, 1f)
+                        val grow = remember { Animatable(if (reducedMotion) 1f else 0f) }
+                        LaunchedEffect(Unit) {
+                            if (reducedMotion) grow.snapTo(1f) else grow.animateTo(1f, snappyEffectsSpec())
+                        }
                         val barColor = when {
                             point.count == 0 -> MaterialTheme.colorScheme.outlineVariant
                             selectedBar -> MaterialTheme.colorScheme.primary
                             else -> MaterialTheme.colorScheme.primaryContainer
                         }
-                        val barHeight = if (point.count == 0) 2.dp else (BAR_MAX_HEIGHT * grow.value).coerceAtLeast(4.dp)
+                        val barHeight = if (point.count == 0) 2.dp else (BAR_MAX_HEIGHT * targetFraction).coerceAtLeast(4.dp)
                         Box(
                             Modifier
                                 .width(18.dp)
                                 .height(barHeight)
-                                .clip(MaterialTheme.shapes.small.copy(bottomStart = CornerSize(0), bottomEnd = CornerSize(0)))
+                                .graphicsLayer {
+                                    scaleY = if (point.count == 0) 1f else grow.value
+                                    transformOrigin = TransformOrigin(0.5f, 1f)
+                                }
+                                .clip(BAR_SHAPE)
                                 .background(barColor)
                         )
                     }
@@ -353,6 +370,7 @@ private fun CategorySection(summary: StatsSummary) {
     Column(Modifier.testTag(StatsTestTags.CATEGORIES)) {
         SectionTitle(stringResource(R.string.stats_categories))
         Spacer(Modifier.height(Spacing.Md))
+        val reducedMotion = rememberReducedMotion()
         summary.categories.forEachIndexed { index, stats ->
             val fraction = stats.messages.toFloat() / summary.totalMessages.coerceAtLeast(1)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -386,11 +404,19 @@ private fun CategorySection(summary: StatsSummary) {
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                     .testTag(StatsTestTags.category(stats.category)),
             ) {
-                val fill by animateFloatAsState(fraction, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "categoryShare")
+                val fill = animateFloatAsState(
+                    targetValue = fraction,
+                    animationSpec = if (reducedMotion) snap() else snappyEffectsSpec(),
+                    label = "categoryShare",
+                )
                 Box(
                     Modifier
-                        .fillMaxWidth(fill)
+                        .fillMaxWidth()
                         .fillMaxHeight()
+                        .graphicsLayer {
+                            scaleX = fill.value
+                            transformOrigin = TransformOrigin(0f, 0.5f)
+                        }
                         .background(MaterialTheme.colorScheme.primary)
                 )
             }
@@ -488,3 +514,4 @@ private fun hourRange(hour: Int, is24Hour: Boolean, locale: Locale): String {
 }
 
 private val BAR_MAX_HEIGHT = 84.dp
+private val BAR_SHAPE = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)

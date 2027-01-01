@@ -6,6 +6,7 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.provider.Telephony
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -189,6 +190,10 @@ class InboxLiveUpdateTest {
         val id = idFor(LIVE_SENDER)
         ActivityScenario.launch(MainActivity::class.java).use {
             composeRule.onNodeWithText("Search").performClick()
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                composeRule.onAllNodesWithTag(MainInboxTestTags.SEARCH_INPUT).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_INPUT).assertIsDisplayed()
             composeRule.waitUntil(timeoutMillis = 5_000) {
                 composeRule.onAllNodesWithTag(MainInboxTestTags.messageUnread(id), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             }

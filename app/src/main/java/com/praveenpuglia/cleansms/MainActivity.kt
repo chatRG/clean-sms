@@ -27,17 +27,15 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import android.provider.ContactsContract
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -46,14 +44,11 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import com.praveenpuglia.cleansms.reminders.RemindersViewModel
-import com.praveenpuglia.cleansms.ui.ComposeFab
-import com.praveenpuglia.cleansms.ui.MainNavigationBar
 import com.praveenpuglia.cleansms.ui.MainNavigationRail
 import com.praveenpuglia.cleansms.ui.MainTab
 import com.praveenpuglia.cleansms.ui.WithBackgroundAccessBanner
@@ -61,9 +56,10 @@ import com.praveenpuglia.cleansms.ui.adaptive.WindowWidth
 import com.praveenpuglia.cleansms.ui.adaptive.rememberWindowWidth
 import com.praveenpuglia.cleansms.ui.reminders.RemindersScreen
 import com.praveenpuglia.cleansms.ui.inbox.InboxScreen
-import com.praveenpuglia.cleansms.ui.inbox.MainInboxTestTags
 import com.praveenpuglia.cleansms.ui.onboarding.OnboardingScreen
 import com.praveenpuglia.cleansms.ui.onboarding.OnboardingUiState
+import com.praveenpuglia.cleansms.ui.search.AnimatedBottomSearchBar
+import com.praveenpuglia.cleansms.ui.search.SearchMorphBottomBar
 import com.praveenpuglia.cleansms.ui.theme.CleanSmsTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -275,26 +271,19 @@ class MainActivity : AppCompatActivity() {
                 Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
                     TabContent(windowWidth)
                     if (showNavigation) {
-                        Row(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .windowInsetsPadding(WindowInsets.navigationBars)
-                                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            MainNavigationBar(
-                                selected = mainTab,
-                                onSelect = ::selectTab,
-                                searchSelected = inbox.searchMode,
-                                onSearch = ::openSearch,
-                                onSettings = ::openSettings,
-                            )
-                            ComposeFab(
-                                onClick = { startActivity(Intent(this@MainActivity, NewMessageActivity::class.java)) },
-                                modifier = Modifier.testTag(MainInboxTestTags.FAB),
-                            )
-                        }
+                        // Nav pill + FAB morph into the bottom search box (and back) in place.
+                        SearchMorphBottomBar(
+                            searchMode = inbox.searchMode,
+                            selected = mainTab,
+                            searchQuery = inbox.searchQuery,
+                            onSelect = ::selectTab,
+                            onSearch = ::openSearch,
+                            onSettings = ::openSettings,
+                            onCloseSearch = inbox::exitSearchMode,
+                            onSearchQueryChange = inbox::updateSearchQuery,
+                            onCompose = { startActivity(Intent(this@MainActivity, NewMessageActivity::class.java)) },
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
                     }
                 }
             } else {
@@ -310,6 +299,15 @@ class MainActivity : AppCompatActivity() {
                     }
                     Box(Modifier.weight(1f).fillMaxHeight()) {
                         TabContent(windowWidth)
+                        if (!inbox.selectionMode) {
+                            AnimatedBottomSearchBar(
+                                visible = inbox.searchMode,
+                                query = inbox.searchQuery,
+                                onQueryChange = inbox::updateSearchQuery,
+                                onClose = inbox::exitSearchMode,
+                                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                            )
+                        }
                     }
                 }
             }

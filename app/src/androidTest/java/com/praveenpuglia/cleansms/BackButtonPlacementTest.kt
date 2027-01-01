@@ -3,15 +3,21 @@ package com.praveenpuglia.cleansms
 import android.app.Activity
 import android.content.Intent
 import android.os.ParcelFileDescriptor
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.praveenpuglia.cleansms.ui.inbox.MainInboxTestTags
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -20,6 +26,7 @@ import org.junit.runner.RunWith
 /**
  * M3 top app bar: the 48dp navigation button starts 4dp from the edge, so the 24dp icon sits on
  * the 16dp content keyline (icon center at 28dp). Every screen's back button must share that position.
+ * Search is the exception: it opens from the bottom navigation into a bottom search box, checked below.
  */
 @RunWith(AndroidJUnit4::class)
 class BackButtonPlacementTest {
@@ -61,9 +68,21 @@ class BackButtonPlacementTest {
     )
 
     @Test
-    fun inboxSearch() = assertBackAtKeyline(Intent(context, MainActivity::class.java), "Close search") {
-        // Search lives in the bottom navigation now.
-        composeRule.onNodeWithText("Search").performClick()
+    fun inboxSearchUsesTheBottomSearchBox() {
+        ActivityScenario.launch<Activity>(Intent(context, MainActivity::class.java)).use {
+            // Search opens from the bottom navigation; its field is docked in the bottom search box.
+            composeRule.onNodeWithText("Search").performClick()
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag(MainInboxTestTags.SEARCH_BAR).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_INPUT).assertIsDisplayed()
+            val root = composeRule.onRoot().getBoundsInRoot()
+            val middle = (root.top.value + root.bottom.value) / 2
+            val bar = composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_BAR).getBoundsInRoot()
+            val close = composeRule.onNodeWithContentDescription("Close search").assertIsDisplayed().getBoundsInRoot()
+            assertTrue("search box should sit in the bottom half, top=${bar.top.value}", bar.top.value > middle)
+            assertTrue("close button should sit in the bottom half, top=${close.top.value}", close.top.value > middle)
+        }
     }
 
     private fun assertBackAtKeyline(intent: Intent, description: String = "Back", open: () -> Unit = {}) {

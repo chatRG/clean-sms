@@ -80,9 +80,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -123,12 +120,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -144,7 +136,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -165,6 +156,7 @@ import com.praveenpuglia.cleansms.ui.rememberIs24Hour
 import com.praveenpuglia.cleansms.ui.rememberLocale
 import com.praveenpuglia.cleansms.ui.rememberShowSimBadge
 import com.praveenpuglia.cleansms.ui.rowClickable
+import com.praveenpuglia.cleansms.ui.search.SearchBarLayout
 import com.praveenpuglia.cleansms.ui.theme.GoogleSansCode
 import com.praveenpuglia.cleansms.ui.theme.Spacing
 import java.time.LocalDate
@@ -204,8 +196,10 @@ object MainInboxTestTags {
     const val HEADER = "main_header"
     const val TABS = "main_tabs"
     const val SEARCH = "main_search"
+    const val SEARCH_BAR = "main_search_bar"
     const val SEARCH_INPUT = "main_search_input"
     const val SEARCH_RESULTS = "main_search_results"
+    const val SEARCH_CLOSE = "main_search_close"
     const val CLEAR_SEARCH = "main_clear_search"
     const val MORE = "main_more"
     const val STATS = "main_stats"
@@ -310,11 +304,7 @@ fun InboxScreen(
     Surface(color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
             if (searchMode) {
-                SearchHeader(
-                    query = searchQuery,
-                    onQueryChange = onSearchQueryChange,
-                    onClose = { onSearchModeChange(false) },
-                )
+                // Search now lives in the bottom bar; the chip leads the results area.
                 UnreadFilterChip(unreadOnly, onUnreadOnlyChange)
             } else if (selectionMode) {
                 Surface(modifier = Modifier.testTag(MainInboxTestTags.HEADER)) {
@@ -377,7 +367,13 @@ fun InboxScreen(
             } else if (searchMode) {
                 val searchEmpty = loaded && searchQuery.isNotBlank() && searchResults.isEmpty()
                 if (searchEmpty) {
-                    Box(Modifier.weight(1f).testTag(MainInboxTestTags.SEARCH_RESULTS)) {
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(bottom = SearchBarLayout.ResultsPadding)
+                            .testTag(MainInboxTestTags.SEARCH_RESULTS),
+                    ) {
                         EmptyState(
                             R.drawable.ic_search,
                             stringResource(R.string.inbox_search_empty_title),
@@ -385,7 +381,14 @@ fun InboxScreen(
                         )
                     }
                 } else {
-                    MessageList(searchResults, searchQuery, onMessageClick, Modifier.weight(1f).testTag(MainInboxTestTags.SEARCH_RESULTS), rules)
+                    MessageList(
+                        searchResults,
+                        searchQuery,
+                        onMessageClick,
+                        Modifier.weight(1f).testTag(MainInboxTestTags.SEARCH_RESULTS),
+                        rules,
+                        bottomPadding = SearchBarLayout.ResultsPadding,
+                    )
                 }
             } else {
                 InboxPager(
@@ -461,86 +464,6 @@ private fun UnreadFilterChip(unreadOnly: Boolean, onUnreadOnlyChange: (Boolean) 
             },
             modifier = Modifier.testTag(MainInboxTestTags.UNREAD_CHIP),
         )
-    }
-}
-
-@Composable
-private fun SearchHeader(query: String, onQueryChange: (String) -> Unit, onClose: () -> Unit) {
-    val focusRequester = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
-    val searchHint = stringResource(R.string.main_search)
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-        keyboard?.show()
-    }
-    Surface {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = Spacing.Xs, top = Spacing.Md, end = Spacing.Lg, bottom = Spacing.Md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AppIconButton(
-                onClick = onClose,
-                icon = painterResource(R.drawable.ic_arrow_back),
-                contentDescription = stringResource(R.string.main_close_search),
-            )
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.weight(1f),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = Spacing.Md, end = Spacing.Xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_search),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    BasicTextField(
-                        value = query,
-                        onValueChange = onQueryChange,
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = {
-                            keyboard?.hide()
-                            focusManager.clearFocus()
-                        }),
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = Spacing.Sm)
-                            .heightIn(min = 48.dp)
-                            .focusRequester(focusRequester)
-                            .semantics { if (query.isEmpty()) contentDescription = searchHint }
-                            .testTag(MainInboxTestTags.SEARCH_INPUT),
-                        decorationBox = { input ->
-                            Box(contentAlignment = Alignment.CenterStart) {
-                                if (query.isEmpty()) {
-                                    Text(
-                                        stringResource(R.string.main_search_hint),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                    )
-                                }
-                                input()
-                            }
-                        },
-                    )
-                    if (query.isNotEmpty()) {
-                        AppIconButton(
-                            onClick = { onQueryChange("") },
-                            icon = painterResource(R.drawable.ic_close),
-                            contentDescription = stringResource(R.string.main_clear_search),
-                            modifier = Modifier.testTag(MainInboxTestTags.CLEAR_SEARCH),
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -1254,11 +1177,12 @@ private fun MessageList(
     state: LazyListState = rememberLazyListState(),
     selectedIds: Set<Long> = emptySet(),
     onLongClick: ((SearchResultItem) -> Unit)? = null,
+    bottomPadding: Dp = InboxListBottomPadding,
 ) {
     FollowNewItemsAtTop(state, items.firstOrNull()?.messageId)
     val showSimBadge = rememberShowSimBadge()
     val formatDate = rememberInboxDateFormatter()
-    LazyColumn(state = state, contentPadding = PaddingValues(top = Spacing.Xs, bottom = InboxListBottomPadding), modifier = modifier.padding(horizontal = Spacing.Sm)) {
+    LazyColumn(state = state, contentPadding = PaddingValues(top = Spacing.Xs, bottom = bottomPadding), modifier = modifier.padding(horizontal = Spacing.Sm)) {
         itemsIndexed(items, key = { _, item -> item.messageId }) { _, item ->
             val selected = item.messageId in selectedIds
             val openLabel = stringResource(R.string.inbox_open_conversation)

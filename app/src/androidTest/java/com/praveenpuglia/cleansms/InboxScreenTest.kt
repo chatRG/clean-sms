@@ -244,6 +244,60 @@ class InboxScreenTest {
         assertCounts("999+", "2", "999+", null, "3")
     }
 
+    @Test
+    fun searchModeShowsTheUnreadChipAndResultsWithoutATopSearchField() {
+        val result = SearchResultItem(40, 40, "+919****3210", "Mom", "Hi there", 4, null, null, MessageCategory.PERSONAL, isUnread = true)
+        var unreadOnly by mutableStateOf(false)
+        composeRule.setContent {
+            CleanSmsTheme {
+                InboxScreen(
+                    pages = listOf(InboxPage.CategoryPage(MessageCategory.PERSONAL)),
+                    selectedPageIndex = 0, scrollToTopRequest = 0,
+                    allThreads = emptyList(), otpMessages = emptyList(), allItems = emptyList(), starredItems = emptyList(),
+                    searchResults = listOf(result), searchMode = true, searchQuery = "hi", unreadOnly = unreadOnly,
+                    selectionMode = false, selectedThreadIds = emptySet(), selectedMessageIds = emptySet(),
+                    promoMuted = false, permissionRequired = false, showDeleteDialog = false,
+                    onPageSelected = {}, onSearchModeChange = {}, onSearchQueryChange = {}, onUnreadOnlyChange = { unreadOnly = it },
+                    onOpenStats = {}, onOpenSettings = {}, onNewMessage = {},
+                    onThreadClick = {}, onThreadAvatarClick = {}, onThreadLongClick = {},
+                    onOtpClick = {}, onOtpAvatarClick = {}, onOtpLongClick = {}, onCopyOtp = {}, onMessageClick = {},
+                    onSelectAll = {}, onMarkAsRead = {}, onDeleteRequest = {}, onDeleteConfirm = {}, onDeleteDismiss = {},
+                )
+            }
+        }
+        // The search field belongs to the bottom bar; search mode here shows only the chip and results.
+        composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_INPUT).assertDoesNotExist()
+        composeRule.onNodeWithTag(MainInboxTestTags.TABS).assertDoesNotExist()
+        composeRule.onNodeWithTag(MainInboxTestTags.UNREAD_CHIP).assertIsDisplayed()
+        composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_RESULTS).assertIsDisplayed()
+        composeRule.onNodeWithTag(MainInboxTestTags.message(40)).assertIsDisplayed()
+        composeRule.onNodeWithTag(MainInboxTestTags.UNREAD_CHIP).performClick()
+        composeRule.runOnIdle { assertTrue(unreadOnly) }
+    }
+
+    @Test
+    fun searchEmptyStateStillShowsAboveTheBottomSearchBox() {
+        composeRule.setContent {
+            CleanSmsTheme {
+                InboxScreen(
+                    pages = listOf(InboxPage.CategoryPage(MessageCategory.PERSONAL)),
+                    selectedPageIndex = 0, scrollToTopRequest = 0,
+                    allThreads = emptyList(), otpMessages = emptyList(), allItems = emptyList(), starredItems = emptyList(),
+                    searchResults = emptyList(), searchMode = true, searchQuery = "zzz", unreadOnly = false,
+                    selectionMode = false, selectedThreadIds = emptySet(), selectedMessageIds = emptySet(),
+                    promoMuted = false, permissionRequired = false, showDeleteDialog = false,
+                    onPageSelected = {}, onSearchModeChange = {}, onSearchQueryChange = {}, onUnreadOnlyChange = {},
+                    onOpenStats = {}, onOpenSettings = {}, onNewMessage = {},
+                    onThreadClick = {}, onThreadAvatarClick = {}, onThreadLongClick = {},
+                    onOtpClick = {}, onOtpAvatarClick = {}, onOtpLongClick = {}, onCopyOtp = {}, onMessageClick = {},
+                    onSelectAll = {}, onMarkAsRead = {}, onDeleteRequest = {}, onDeleteConfirm = {}, onDeleteDismiss = {},
+                )
+            }
+        }
+        composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_RESULTS).assertIsDisplayed()
+        composeRule.onNodeWithText("No messages found").assertIsDisplayed()
+    }
+
     private val otpPage = InboxPage.Otp
     private val personalPage = InboxPage.CategoryPage(MessageCategory.PERSONAL)
     private val transactionsPage = InboxPage.CategoryPage(MessageCategory.TRANSACTIONAL)

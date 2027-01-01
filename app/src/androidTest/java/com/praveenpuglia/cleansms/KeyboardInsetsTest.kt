@@ -116,11 +116,16 @@ class KeyboardInsetsTest {
     }
 
     @Test
-    fun inboxSearchResultsEndAboveKeyboard() {
+    fun bottomSearchBoxAndResultsStayAboveKeyboard() {
         ActivityScenario.launch<Activity>(Intent(context, MainActivity::class.java)).use { scenario ->
             composeRule.onNodeWithText("Search").performClick()
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag(MainInboxTestTags.SEARCH_BAR).fetchSemanticsNodes().isNotEmpty()
+            }
             composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_INPUT).performClick()
             val imeTop = awaitKeyboardTop(scenario)
+            // The box floats directly above the keyboard, and the results end above it too.
+            assertAbove(imeTop, "search box", composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_BAR))
             assertAbove(imeTop, "search field", composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_INPUT))
             assertAbove(imeTop, "search results", composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_RESULTS))
         }

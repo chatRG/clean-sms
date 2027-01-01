@@ -52,6 +52,7 @@ fun MainNavigationBar(
     onSearch: () -> Unit = {},
     onSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     Surface(
         modifier = modifier,
@@ -71,24 +72,28 @@ fun MainNavigationBar(
                 onClick = { onSelect(MainTab.MESSAGES) },
                 label = stringResource(R.string.nav_messages),
                 iconRes = if (selected == MainTab.MESSAGES) R.drawable.ic_chat_filled else R.drawable.ic_chat,
+                enabled = enabled,
             )
             NavPillItem(
                 selected = !searchSelected && selected == MainTab.REMINDERS,
                 onClick = { onSelect(MainTab.REMINDERS) },
                 label = stringResource(R.string.nav_reminders),
                 iconRes = R.drawable.ic_notifications,
+                enabled = enabled,
             )
             NavPillItem(
                 selected = searchSelected,
                 onClick = onSearch,
                 label = stringResource(R.string.nav_search),
                 iconRes = R.drawable.ic_search,
+                enabled = enabled,
             )
             NavPillItem(
                 selected = false,
                 onClick = onSettings,
                 label = stringResource(R.string.settings_title),
                 iconRes = R.drawable.ic_settings,
+                enabled = enabled,
             )
         }
     }
@@ -100,6 +105,7 @@ private fun NavPillItem(
     onClick: () -> Unit,
     label: String,
     iconRes: Int,
+    enabled: Boolean = true,
 ) {
     val container by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
@@ -118,6 +124,7 @@ private fun NavPillItem(
                 .background(container)
                 .selectable(
                     selected = selected,
+                    enabled = enabled,
                     interactionSource = remember { MutableInteractionSource() },
                     indication = ripple(bounded = false),
                     role = Role.Tab,

@@ -71,11 +71,17 @@ class InboxRotationTest {
 
             scenario.recreate()
 
-            // Search mode and the unread filter survive; closing search returns to the tab still filtered
+            // Search mode, the bottom search box and the unread filter survive; closing search returns
+            // to the tab still filtered, with the nav bar back in place.
+            composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_BAR).assertIsDisplayed()
             composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_INPUT).assertIsDisplayed()
             composeRule.onNodeWithTag(MainInboxTestTags.UNREAD_CHIP).assertIsDisplayed()
             composeRule.onNodeWithContentDescription("Close search").performClick()
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag(MainInboxTestTags.SEARCH_BAR).fetchSemanticsNodes().isEmpty()
+            }
             composeRule.onNodeWithTag(MainInboxTestTags.tab(1)).assertIsSelected()
+            composeRule.onNodeWithText("Messages").assertIsDisplayed()
             composeRule.onNodeWithTag(MainInboxTestTags.UNREAD_CHIP).assertIsDisplayed()
         }
     }
@@ -84,11 +90,32 @@ class InboxRotationTest {
     fun searchQuerySurvivesRecreation() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             composeRule.onNodeWithText("Search").performClick()
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag(MainInboxTestTags.SEARCH_INPUT).fetchSemanticsNodes().isNotEmpty()
+            }
             composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_INPUT).performTextReplacement("Rotation")
 
             scenario.recreate()
 
+            composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_BAR).assertIsDisplayed()
             composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_INPUT).assertTextContains("Rotation")
+        }
+    }
+
+    @Test
+    fun backClosesTheBottomSearchBar() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            composeRule.onNodeWithText("Search").performClick()
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag(MainInboxTestTags.SEARCH_BAR).fetchSemanticsNodes().isNotEmpty()
+            }
+            // System back closes search (with the IME open the OS hides the keyboard first).
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag(MainInboxTestTags.SEARCH_BAR).fetchSemanticsNodes().isEmpty()
+            }
+            composeRule.onNodeWithTag(MainInboxTestTags.tab(0)).assertIsSelected()
+            composeRule.onNodeWithText("Messages").assertIsDisplayed()
         }
     }
 

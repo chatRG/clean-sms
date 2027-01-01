@@ -244,14 +244,29 @@ class PhaseZeroUiRegressionTest {
             composeRule.onNodeWithContentDescription("Mark selected conversations or messages as read").performClick()
             composeRule.waitUntil(timeoutMillis = 5_000) { !threadHasUnread(momThreadId) }
 
-            // Search lives in the bottom navigation; its unread filter sits under the search field
+            // Search opens from the bottom nav into a bottom search box that replaces the nav pill + FAB;
+            // its unread filter sits above the results.
             composeRule.onNodeWithText("Search").performClick()
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag(MainInboxTestTags.SEARCH_BAR).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.waitUntil(3_000) {
+                composeRule.onAllNodesWithTag(MainInboxTestTags.FAB).fetchSemanticsNodes().isEmpty()
+            }
+            composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_INPUT).assertIsDisplayed()
             composeRule.onNodeWithTag(MainInboxTestTags.UNREAD_CHIP).assertIsDisplayed().performClick()
             composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_INPUT).performTextReplacement("RATNADEEP")
-            composeRule.onNodeWithTag(MainInboxTestTags.CLEAR_SEARCH).assertIsDisplayed()
+            composeRule.onNodeWithTag(MainInboxTestTags.CLEAR_SEARCH).assertIsDisplayed().performClick()
+            composeRule.waitUntil(3_000) {
+                composeRule.onAllNodesWithTag(MainInboxTestTags.CLEAR_SEARCH).fetchSemanticsNodes().isEmpty()
+            }
             composeRule.onNodeWithContentDescription("Close search").performClick()
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag(MainInboxTestTags.SEARCH_BAR).fetchSemanticsNodes().isEmpty()
+            }
             // Closing search returns to the inbox tabs, with the bottom navigation still in place
             composeRule.onNodeWithTag(MainInboxTestTags.TABS).assertIsDisplayed()
+            composeRule.onNodeWithTag(MainInboxTestTags.FAB).assertIsDisplayed()
             composeRule.onNodeWithTag(MainInboxTestTags.UNREAD_CHIP).assertIsDisplayed()
             composeRule.onNodeWithText("Messages").assertIsDisplayed()
         }

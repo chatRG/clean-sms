@@ -78,6 +78,7 @@ fun ComposerBar(
             .padding(start = Spacing.Sm, end = Spacing.Sm, top = Spacing.Xs, bottom = Spacing.Sm),
         verticalAlignment = Alignment.Bottom,
     ) {
+        // Starts at the same tonal step on both screens; the counter tab is only ever drawn while typing
         PillField(lip, Modifier.weight(1f)) {
             if (simSlot != null) {
                 SimSwitch(
@@ -101,6 +102,13 @@ fun ComposerBar(
             onClick = onSend,
             enabled = sendEnabled,
             shapes = IconButtonDefaults.shapes(),
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                // A quiet neutral disc when there's nothing to send, instead of a just-faded primary one
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+            ),
             modifier = Modifier
                 .padding(start = Spacing.Sm)
                 .size(FIELD_MIN_HEIGHT)

@@ -43,6 +43,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -92,8 +93,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
@@ -102,7 +105,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.praveenpuglia.cleansms.AvatarColorResolver
+import com.praveenpuglia.cleansms.CategoryClassifier
 import com.praveenpuglia.cleansms.LinkifyUtil
 import com.praveenpuglia.cleansms.Message
 import com.praveenpuglia.cleansms.MessageCategory
@@ -129,6 +134,7 @@ import com.praveenpuglia.cleansms.ui.rememberLocale
 import com.praveenpuglia.cleansms.ui.rememberShowSimBadge
 import com.praveenpuglia.cleansms.ui.rowClickable
 import com.praveenpuglia.cleansms.ui.theme.Spacing
+import com.praveenpuglia.cleansms.ui.theme.tabular
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -498,11 +504,11 @@ private fun ThreadHeader(
                                     )
                                     SenderRuleIcons(senderRules)
                                 }
-                                if (contactName != null && contactAddress != null) {
+                                if (contactAddress != null && contactAddress != label) {
                                     Text(
                                         contactAddress,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        style = MaterialTheme.typography.bodyMedium,
+                                        style = MaterialTheme.typography.bodySmall,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -609,10 +615,10 @@ private fun MessageBubble(
     val colorSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
     // Both bubble colours sit at the same tone as the selected row behind them, so a selected bubble turns to surface
     val baseColor by animateColorAsState(
-        when { selected -> colors.surface; incoming -> colors.surfaceVariant; else -> colors.primaryContainer }, colorSpec, label = "bubble",
+        when { selected -> colors.surface; incoming -> colors.surfaceContainerHigh; else -> colors.primaryContainer }, colorSpec, label = "bubble",
     )
     val contentColor by animateColorAsState(
-        when { selected -> colors.onSurface; incoming -> colors.onSurfaceVariant; else -> colors.onPrimaryContainer }, colorSpec, label = "bubbleContent",
+        when { selected -> colors.onSurface; incoming -> colors.onSurface; else -> colors.onPrimaryContainer }, colorSpec, label = "bubbleContent",
     )
     val selection by animateFloatAsState(if (selected) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "messageSelection")
     val highlight = remember(message.id) { Animatable(0f) }
@@ -650,12 +656,9 @@ private fun MessageBubble(
         )
     }
     // The highlight runs 4dp outside the bubble all round, so each corner is the bubble's own plus 4dp:
-    // 16 -> 20 (largeIncreased), and 4 -> 8 (small) at the tucked one. The space outside keeps neighbours apart.
-    val highlightShape = MaterialTheme.shapes.largeIncreased.let { outer ->
-        val tucked = MaterialTheme.shapes.small.bottomStart
-        if (incoming) outer.copy(bottomStart = tucked) else outer.copy(bottomEnd = tucked)
-    }
-    Box(modifier.padding(vertical = Spacing.Xxs)) {
+    // 22 -> 26, and 6 -> 10 at the tucked one. The space outside keeps neighbours apart.
+    val highlightShape = bubbleShape(incoming, BUBBLE_CORNER + Spacing.Xs, BUBBLE_TUCK + Spacing.Xs)
+    Box(modifier.padding(vertical = Spacing.Xs)) {
         SelectableRowSurface(selected, shape = highlightShape) {
             Row(
                 modifier = Modifier
@@ -678,17 +681,20 @@ private fun MessageBubble(
                 ) {
                     Surface(
                         color = lerp(baseColor, MaterialTheme.colorScheme.primary, highlight.value * 0.32f),
-                        // Large rounded bubbles with one tucked corner pointing at who sent it
-                        shape = MaterialTheme.shapes.large.let { bubble ->
-                            val tucked = MaterialTheme.shapes.extraSmall.bottomStart
-                            if (incoming) bubble.copy(bottomStart = tucked) else bubble.copy(bottomEnd = tucked)
-                        },
+                        // Large rounded bubbles with one tight corner pointing at who sent it
+                        shape = bubbleShape(incoming, BUBBLE_CORNER, BUBBLE_TUCK),
                     ) {
                         Box {
                             val topPadding = if (spam) Spacing.Lg else Spacing.Md
-                            Column(Modifier.padding(start = Spacing.Md, top = topPadding, end = Spacing.Md, bottom = Spacing.Md)) {
+                            Column(Modifier.padding(start = Spacing.Lg, top = topPadding, end = Spacing.Lg, bottom = Spacing.Sm)) {
                                 // Only the text makes room for the menu's dots; the time row keeps the bubble's edge
-                                MessageBody(message.body, contentColor, onSelect.takeUnless { selecting || readOnly }, Modifier.padding(end = if (readOnly) 0.dp else 20.dp))
+                                MessageBody(
+                                    message.body,
+                                    contentColor,
+                                    onSelect.takeUnless { selecting || readOnly },
+                                    Modifier.padding(end = if (readOnly) 0.dp else 20.dp),
+                                    emphasizeOtp = incoming,
+                                )
                                 Row(
                                     modifier = Modifier
                                         .align(Alignment.End)
@@ -740,15 +746,15 @@ private fun MessageBubble(
                                     }
                                     Text(
                                         DateFormats.messageTime(message.date, now, is24Hour, locale),
-                                        color = contentColor,
-                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.onSurfaceVariant,
+                                        style = MaterialTheme.typography.labelSmall.tabular(),
                                     )
                                     if (showSimBadge) {
                                         message.simSlot?.let {
                                             Spacer(Modifier.width(Spacing.Xs))
                                             SimIndicator(
                                                 it,
-                                                color = contentColor,
+                                                color = colors.onSurfaceVariant,
                                                 description = stringResource(R.string.sim_badge, it),
                                             )
                                         }
@@ -763,7 +769,7 @@ private fun MessageBubble(
                             if (!selecting && !readOnly) menu(
                                 Modifier.align(Alignment.TopEnd),
                                 topPadding + firstLineMiddle - MENU_ICON_SIZE / 2,
-                                Spacing.Md + rowEndInset - MENU_DOTS_END_INSET,
+                                Spacing.Lg + rowEndInset - MENU_DOTS_END_INSET,
                             )
                         }
                     }
@@ -970,14 +976,28 @@ private fun rememberFirstLineMiddle(): Dp {
 
 /** [onSelect] is null while selecting: links then only look like links, so a tap on one selects its message. */
 @Composable
-private fun MessageBody(body: String, color: Color, onSelect: (() -> Unit)?, modifier: Modifier = Modifier) {
+private fun MessageBody(
+    body: String,
+    color: Color,
+    onSelect: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    emphasizeOtp: Boolean = false,
+) {
     val linkColor = MaterialTheme.colorScheme.primary
     val linksOpen = onSelect != null
-    val text = remember(body, linkColor, linksOpen) {
+    val otp = remember(body, emphasizeOtp) {
+        if (emphasizeOtp) CategoryClassifier.extractHighPrecisionOtp(body) else null
+    }
+    val text = remember(body, linkColor, linksOpen, otp) {
         val linked = LinkifyUtil.linkify(body)
         val style = androidx.compose.ui.text.SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)
         buildAnnotatedString {
             append(body)
+            // The code itself carries a touch of weight, without disturbing the text or its actions
+            otp?.let { code ->
+                val start = body.indexOf(code)
+                if (start >= 0) addStyle(SpanStyle(fontWeight = FontWeight.SemiBold), start, start + code.length)
+            }
             linked.getSpans(0, linked.length, URLSpan::class.java).forEach { span ->
                 val start = linked.getSpanStart(span)
                 val end = linked.getSpanEnd(span)
@@ -989,7 +1009,7 @@ private fun MessageBody(body: String, color: Color, onSelect: (() -> Unit)?, mod
     Text(
         text,
         color = color,
-        style = MaterialTheme.typography.bodyLarge,
+        style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
         // The touch gesture is on the whole row (onLongPress); this is its screen reader action
         modifier = modifier.semantics { onSelect?.let { onLongClick(selectLabel) { it(); true } } },
     )
@@ -1054,14 +1074,14 @@ private fun DayIndicator(label: String) {
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = MaterialTheme.colorScheme.secondaryContainer,
             shape = CircleShape,
         ) {
             Text(
                 label,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
                 style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(horizontal = Spacing.Md, vertical = Spacing.Xs),
+                modifier = Modifier.padding(horizontal = Spacing.Lg, vertical = Spacing.Xs),
             )
         }
     }
@@ -1125,6 +1145,17 @@ private object TelephonyMessageType {
     const val SENT = 2
     const val FAILED = 5
 }
+
+/** An asymmetric bubble: generously round, with the corner on the sender's side tucked in tight. */
+private fun bubbleShape(incoming: Boolean, radius: Dp, tucked: Dp) = RoundedCornerShape(
+    topStart = radius,
+    topEnd = radius,
+    bottomEnd = if (incoming) radius else tucked,
+    bottomStart = if (incoming) tucked else radius,
+)
+
+private val BUBBLE_CORNER = 22.dp
+private val BUBBLE_TUCK = 6.dp
 
 private const val STATUS_COMPLETE = 0
 private const val STATUS_FAILED = 64

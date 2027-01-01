@@ -1,6 +1,10 @@
 package com.praveenpuglia.cleansms.ui.newmessage
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,20 +22,24 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -52,6 +60,7 @@ import com.praveenpuglia.cleansms.ContactSuggestion
 import com.praveenpuglia.cleansms.R
 import com.praveenpuglia.cleansms.ui.ContactAvatar
 import com.praveenpuglia.cleansms.ui.ComposerBar
+import com.praveenpuglia.cleansms.ui.EmptyStateCompact
 import com.praveenpuglia.cleansms.ui.SmsCounterLabel
 import com.praveenpuglia.cleansms.ui.adaptive.readableWidth
 import com.praveenpuglia.cleansms.ui.components.AppIconButton
@@ -163,24 +172,37 @@ fun NewMessageScreen(
                         if (suggestions.isEmpty()) {
                             NoMatchesRow(recipientQuery)
                         } else {
-                            LazyColumn(Modifier.fillMaxSize()) {
-                                items(
-                                    items = suggestions,
-                                    key = { "${it.contactId}:${it.phoneNumber}:${it.isRawNumber}" },
-                                ) { contact ->
-                                    ContactSuggestionRow(contact) {
-                                        onRecipientSelected(contact)
-                                        recipientFocus.requestFocus()
-                                        keyboard?.show()
+                            Column(Modifier.fillMaxSize()) {
+                                Text(
+                                    stringResource(R.string.exp_thread_suggestions_label),
+                                    style = MaterialTheme.typography.labelLargeEmphasized,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = Spacing.Page, end = Spacing.Page, top = Spacing.Md, bottom = Spacing.Xs),
+                                )
+                                LazyColumn(Modifier.fillMaxSize()) {
+                                    items(
+                                        items = suggestions,
+                                        key = { "${it.contactId}:${it.phoneNumber}:${it.isRawNumber}" },
+                                    ) { contact ->
+                                        ContactSuggestionRow(contact) {
+                                            onRecipientSelected(contact)
+                                            recipientFocus.requestFocus()
+                                            keyboard?.show()
+                                        }
                                     }
                                 }
                             }
                         }
+                    } else {
+                        RecipientGuidance()
                     }
                 }
 
                 ComposerBar(
-                    lip = { SmsCounterLabel(counter, NewMessageTestTags.COUNTER, NewMessageTestTags.PARTS) },
+                    // Only while there's something typed, like the thread's composer
+                    lip = if (message.isEmpty()) null else {
+                        { SmsCounterLabel(counter, NewMessageTestTags.COUNTER, NewMessageTestTags.PARTS) }
+                    },
                     simSlot = selectedSimNumber?.takeIf { showSimSelector },
                     onSimToggle = onSimToggle,
                     sendEnabled = message.isNotBlank() && recipients.isNotEmpty(),
@@ -235,7 +257,7 @@ private fun RowScope.MessageField(
     )
 }
 
-/** "To:", the recipient chips and the recipient input, directly under the header. */
+/** "To:", the recipient chips and the recipient input, inside one visible tonal field under the header. */
 @Composable
 private fun RecipientRow(
     recipients: List<ContactSuggestion>,
@@ -247,71 +269,96 @@ private fun RecipientRow(
     onEditRecipients: () -> Unit,
 ) {
     val addRecipientHint = stringResource(R.string.new_message_add_recipient)
+    val placeholder = stringResource(R.string.exp_thread_recipient_hint)
     val scroll = rememberScrollState()
     // Show the newest chip and the input after it: follow the row's end whenever its width changes.
     LaunchedEffect(scroll) { snapshotFlow { scroll.maxValue }.collectLatest { scroll.animateScrollTo(it) } }
-    Row(
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val colors = MaterialTheme.colorScheme
+    val colorSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
+    val container by animateColorAsState(
+        if (focused) colors.surfaceContainerHighest else colors.surfaceContainerHigh,
+        colorSpec,
+        label = "recipientField",
+    )
+    val border by animateColorAsState(
+        if (focused) colors.primary else colors.outlineVariant,
+        colorSpec,
+        label = "recipientBorder",
+    )
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = Spacing.Page, vertical = Spacing.Xs)
-            .heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = Spacing.Page, vertical = Spacing.Xs),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = container,
+        border = BorderStroke(width = if (focused) 2.dp else 1.dp, color = border),
     ) {
-        Text(
-            stringResource(R.string.new_message_to),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            modifier = Modifier.padding(end = Spacing.Sm),
-        )
-        // Only the chips and the input scroll; the "To:" label stays put
         Row(
             modifier = Modifier
-                .weight(1f)
-                .horizontalScroll(scroll)
-                .testTag(NewMessageTestTags.RECIPIENTS),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
+                .fillMaxWidth()
+                .padding(start = Spacing.Lg, end = Spacing.Xs, top = Spacing.Xs, bottom = Spacing.Xs)
+                .heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            recipients.forEach { recipient ->
-                RecipientChip(
-                    recipient = recipient,
-                    onBodyClick = onEditRecipients,
-                    onRemove = { onRecipientRemoved(recipient) },
+            Text(
+                stringResource(R.string.new_message_to),
+                color = colors.onSurfaceVariant,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                modifier = Modifier.padding(end = Spacing.Sm),
+            )
+            // Only the chips and the input scroll; the "To:" label stays put
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(scroll)
+                    .testTag(NewMessageTestTags.RECIPIENTS),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                recipients.forEach { recipient ->
+                    RecipientChip(
+                        recipient = recipient,
+                        onBodyClick = onEditRecipients,
+                        onRemove = { onRecipientRemoved(recipient) },
+                    )
+                }
+                BasicTextField(
+                    value = recipientQuery,
+                    onValueChange = onRecipientQueryChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface),
+                    cursorBrush = SolidColor(colors.primary),
+                    interactionSource = interaction,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    modifier = Modifier
+                        .widthIn(min = 96.dp)
+                        .heightIn(min = 48.dp)
+                        .focusRequester(recipientFocus)
+                        .onPreviewKeyEvent {
+                            it.type == KeyEventType.KeyDown &&
+                                it.key == Key.Backspace &&
+                                onRemoveLastRecipient()
+                        }
+                        .semantics { contentDescription = addRecipientHint }
+                        .testTag(NewMessageTestTags.RECIPIENT_INPUT),
+                    decorationBox = { input ->
+                        Box(contentAlignment = Alignment.CenterStart) {
+                            if (recipientQuery.isEmpty()) {
+                                Text(
+                                    placeholder,
+                                    color = colors.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1,
+                                )
+                            }
+                            input()
+                        }
+                    },
                 )
             }
-            BasicTextField(
-                value = recipientQuery,
-                onValueChange = onRecipientQueryChange,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                modifier = Modifier
-                    .widthIn(min = 96.dp)
-                    .heightIn(min = 48.dp)
-                    .focusRequester(recipientFocus)
-                    .onPreviewKeyEvent {
-                        it.type == KeyEventType.KeyDown &&
-                            it.key == Key.Backspace &&
-                            onRemoveLastRecipient()
-                    }
-                    .semantics { contentDescription = addRecipientHint }
-                    .testTag(NewMessageTestTags.RECIPIENT_INPUT),
-                decorationBox = { input ->
-                    Box(contentAlignment = Alignment.CenterStart) {
-                        if (recipientQuery.isEmpty()) {
-                            Text(
-                                addRecipientHint,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                            )
-                        }
-                        input()
-                    }
-                },
-            )
         }
     }
 }
@@ -329,7 +376,7 @@ private fun RecipientChip(
     val label = if (recipient.isRawNumber) recipient.phoneNumber else recipient.name
     Surface(
         shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.secondaryContainer,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
@@ -353,7 +400,7 @@ private fun RecipientChip(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -371,14 +418,37 @@ private fun RecipientChip(
 
 @Composable
 private fun NoMatchesRow(query: String) {
-    Text(
-        text = stringResource(R.string.new_message_no_matches, query),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.Page, vertical = Spacing.Lg),
-    )
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(top = Spacing.Xxl, start = Spacing.Page, end = Spacing.Page),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        EmptyStateCompact(
+            title = stringResource(R.string.new_message_no_matches, query),
+            body = stringResource(R.string.exp_thread_no_matches_body),
+            icon = R.drawable.ic_search,
+        )
+    }
+}
+
+@Composable
+private fun RecipientGuidance() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(top = Spacing.Xxl, start = Spacing.Page, end = Spacing.Page),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        EmptyStateCompact(
+            title = stringResource(R.string.exp_thread_recipient_empty_title),
+            body = stringResource(R.string.exp_thread_recipient_empty_body),
+            icon = R.drawable.ic_chat,
+            modifier = Modifier.padding(top = Spacing.Lg),
+        )
+    }
 }
 
 @Composable
@@ -387,11 +457,12 @@ private fun ContactSuggestionRow(contact: ContactSuggestion, onClick: () -> Unit
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 64.dp)
             .rowClickable(
                 onClick = onClick,
                 onClickLabel = stringResource(R.string.new_message_select_recipient, label),
             )
-            .padding(horizontal = Spacing.Page, vertical = Spacing.Md),
+            .padding(horizontal = Spacing.Page, vertical = Spacing.Sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
     ) {
@@ -402,7 +473,7 @@ private fun ContactSuggestionRow(contact: ContactSuggestion, onClick: () -> Unit
             background = MaterialTheme.colorScheme.primary,
             foreground = MaterialTheme.colorScheme.onPrimary,
         )
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(
                 text = if (contact.isRawNumber) {
                     stringResource(R.string.new_message_send_to, contact.phoneNumber)
@@ -415,6 +486,20 @@ private fun ContactSuggestionRow(contact: ContactSuggestion, onClick: () -> Unit
                 contact.phoneNumber,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        // The row itself is the target; this is just its visual affordance
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_add),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier
+                    .padding(Spacing.Sm)
+                    .size(20.dp),
             )
         }
     }

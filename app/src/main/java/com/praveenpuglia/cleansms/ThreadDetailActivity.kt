@@ -52,6 +52,7 @@ class ThreadDetailActivity : AppCompatActivity() {
     private var messages by mutableStateOf<List<Message>>(emptyList())
     private var messageText by mutableStateOf("")
     private var contactName by mutableStateOf<String?>(null)
+    private var brandName by mutableStateOf<String?>(null)
     private var contactAddress: String? = null
     private var contactPhotoUri by mutableStateOf<String?>(null)
     private var contactLookupUri: String? = null
@@ -105,6 +106,16 @@ class ThreadDetailActivity : AppCompatActivity() {
         targetMessageId = intent.getLongExtra(EXTRA_TARGET_MESSAGE_ID, -1L).takeIf { it != -1L }
         messageText = savedInstanceState?.getString(STATE_MESSAGE).orEmpty()
 
+        // A saved contact wins; otherwise a known sender header gets its friendly brand name
+        // ("SBINBK" -> "SBI Card"), read off the main thread like the inbox does.
+        if (contactName == null) {
+            contactAddress?.takeIf(String::isNotBlank)?.let { address ->
+                lifecycleScope.launch {
+                    brandName = withContext(Dispatchers.IO) { SenderBrands.displayName(this@ThreadDetailActivity, address) }
+                }
+            }
+        }
+
         setupSimSelector()
         starredIds = StarredMessages.ids(this)
         senderRules = contactAddress?.let { SenderRules.of(this, it) }.orEmpty()
@@ -114,7 +125,7 @@ class ThreadDetailActivity : AppCompatActivity() {
                 WithBackgroundAccessBanner {
                     Box(Modifier.fillMaxSize()) {
                         ThreadDetailScreen(
-                            contactName = contactName,
+                            contactName = contactName ?: brandName,
                             contactAddress = groupName ?: contactAddress,
                             contactPhotoUri = contactPhotoUri,
                             category = messageCategory,

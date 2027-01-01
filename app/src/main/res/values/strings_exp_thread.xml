@@ -1,0 +1,7 @@
+<resources>
+    <string name="exp_thread_recipient_hint">Name or number</string>
+    <string name="exp_thread_recipient_empty_title">Add a recipient</string>
+    <string name="exp_thread_recipient_empty_body">Search your contacts or enter a phone number.</string>
+    <string name="exp_thread_no_matches_body">Try a name, or type a phone number to message directly.</string>
+    <string name="exp_thread_suggestions_label">Suggestions</string>
+</resources>

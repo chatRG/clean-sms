@@ -6,8 +6,6 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -23,8 +21,9 @@ import com.praveenpuglia.cleansms.R
 @Composable
 fun CleanSmsTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
-    // Material You is always available on minSdk 33.
-    val colors = if (isSystemInDarkTheme()) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    // One fixed brand blue scheme everywhere (app, notification, icon) instead of a wallpaper accent
+    // that can clash with the fixed brand assets.
+    val colors = if (isSystemInDarkTheme()) CleanSmsDarkColors else CleanSmsLightColors
     val fontFamily = when (AppSettings.getFontFamily(context)) {
         AppSettings.FontFamily.SANS_SERIF -> GoogleSansFlex
         AppSettings.FontFamily.MONOSPACE -> GoogleSansCode

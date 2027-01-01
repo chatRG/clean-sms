@@ -4,15 +4,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
  * The app's icon button: always opts into the Material 3 Expressive shape-morph on press, so every
  * icon action in the chrome responds the same way. Use [AppIconButton] instead of a bare [IconButton].
+ *
+ * The 48dp minimum touch target is enforced here regardless of the screen's own sizing, and the
+ * icon tint is resolved inside the button so disabled buttons dim with the button's own content colour.
  */
 @Composable
 fun AppIconButton(
@@ -21,10 +26,14 @@ fun AppIconButton(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    tint: Color = LocalContentColor.current,
+    tint: Color = Color.Unspecified,
 ) {
     AppIconButton(onClick = onClick, modifier = modifier, enabled = enabled) {
-        Icon(painter = icon, contentDescription = contentDescription, tint = tint)
+        Icon(
+            painter = icon,
+            contentDescription = contentDescription,
+            tint = if (tint.isSpecified) tint else LocalContentColor.current,
+        )
     }
 }
 
@@ -35,10 +44,14 @@ fun AppIconButton(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    tint: Color = LocalContentColor.current,
+    tint: Color = Color.Unspecified,
 ) {
     AppIconButton(onClick = onClick, modifier = modifier, enabled = enabled) {
-        Icon(imageVector = icon, contentDescription = contentDescription, tint = tint)
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (tint.isSpecified) tint else LocalContentColor.current,
+        )
     }
 }
 
@@ -52,7 +65,7 @@ fun AppIconButton(
 ) {
     IconButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.minimumInteractiveComponentSize(),
         enabled = enabled,
         shapes = IconButtonDefaults.shapes(),
         content = content,

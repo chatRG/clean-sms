@@ -1,6 +1,7 @@
 package com.praveenpuglia.cleansms.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
@@ -15,6 +16,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.praveenpuglia.cleansms.AppSettings
 import com.praveenpuglia.cleansms.R
 
@@ -33,7 +35,7 @@ fun CleanSmsTheme(content: @Composable () -> Unit) {
         colorScheme = colors,
         // Springy, slightly overshooting motion for every component and for our own animations
         motionScheme = MotionScheme.expressive(),
-        shapes = Shapes(),
+        shapes = CleanSmsShapes,
         typography = Typography().withEmphasis().withFontFamily(fontFamily),
     ) {
         // Semantic money roles derived from the active scheme; see MoneyColors.
@@ -42,6 +44,19 @@ fun CleanSmsTheme(content: @Composable () -> Unit) {
         }
     }
 }
+
+/**
+ * The app's shape scale: rounder than Material's baseline at every step so pills, cards, sheets
+ * and dialogs read as one family, while the steps stay far enough apart to signal hierarchy
+ * (4 -> 12 -> 16 -> 24 -> 32dp). Keep one shape per role instead of picking corners ad hoc.
+ */
+val CleanSmsShapes = Shapes(
+    extraSmall = RoundedCornerShape(4.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(32.dp),
+)
 
 /**
  * Both bundled fonts are variable (a wght axis). One Font per weight drives that axis, so Medium and Bold

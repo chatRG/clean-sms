@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared Material 3 Expressive theme/components -->
+    <string name="exp_theme_banner_allow">Allow</string>
+</resources>

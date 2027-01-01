@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Icon
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.praveenpuglia.cleansms.BackgroundAccess
 import com.praveenpuglia.cleansms.R
+import com.praveenpuglia.cleansms.ui.theme.Spacing
 
 const val BACKGROUND_BANNER_TAG = "background_access_banner"
 
@@ -48,20 +50,37 @@ fun WithBackgroundAccessBanner(content: @Composable () -> Unit) {
     }
     Column {
         if (!allowed) {
+            // A quiet tonal bar, not an alarm: it stays on every screen until granted, so it sits
+            // just above the surface in surfaceContainerHigh and lets the primary "Allow" carry the action.
             Surface(
                 onClick = { BackgroundAccess.request(context) },
-                color = MaterialTheme.colorScheme.tertiaryContainer,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.fillMaxWidth().semantics { role = Role.Button }.testTag(BACKGROUND_BANNER_TAG),
             ) {
                 Row(
-                    // The colour runs up behind the status bar
-                    modifier = Modifier.statusBarsPadding().heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+                    // The tonal fill runs up behind the status bar
+                    modifier = Modifier.statusBarsPadding().heightIn(min = 48.dp).padding(horizontal = Spacing.Page, vertical = Spacing.Sm),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
                 ) {
-                    Icon(painterResource(R.drawable.ic_warning), contentDescription = null)
-                    Text(stringResource(R.string.background_banner), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
+                    Icon(
+                        painter = painterResource(R.drawable.ic_warning),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.background_banner),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = stringResource(R.string.exp_theme_banner_allow),
+                        style = MaterialTheme.typography.labelLargeEmphasized,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                    )
                 }
             }
         }

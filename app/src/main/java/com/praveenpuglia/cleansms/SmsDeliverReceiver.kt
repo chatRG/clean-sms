@@ -224,9 +224,10 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                     setOnClickPendingIntent(R.id.notification_copy_button, copyPendingIntent)
                     setImageViewResource(R.id.notification_copy_button, R.drawable.ic_notification_copy)
                 }
+                // No DecoratedCustomViewStyle: it wraps the layout in the system header with the
+                // app icon, app name and time. The OTP card carries its own content already.
                 builder.setCustomContentView(remoteViewsSmall)
                     .setCustomBigContentView(remoteViewsBig)
-                    .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             }
             val markReadIntent = Intent(context, MarkReadReceiver::class.java)
                 .putExtra(MarkReadReceiver.EXTRA_THREAD_ID, threadId)

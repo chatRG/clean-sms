@@ -39,7 +39,6 @@ import com.praveenpuglia.cleansms.ui.newmessage.NewMessageTestTags
 import com.praveenpuglia.cleansms.ui.thread.ThreadDetailTestTags
 import com.praveenpuglia.cleansms.ui.stats.StatsTestTags
 import androidx.lifecycle.Lifecycle
-import com.praveenpuglia.cleansms.ui.BACKGROUND_BANNER_TAG
 import org.junit.After
 import org.junit.Rule
 import org.junit.Assert.assertEquals
@@ -67,28 +66,25 @@ class PhaseZeroUiRegressionTest {
     }
 
     @Test
-    fun onboardingContinuesWithoutBackgroundAccessAndABannerAsksForItOnEveryScreen() {
+    fun onboardingContinuesWithoutBackgroundAccessAndShowsNoBanner() {
         ensureSetUpAsDefault()
         shell("dumpsys deviceidle whitelist -$packageName")
         prefs.edit().putBoolean("onboarding_completed", false).commit()
+        // Pretend the one-time system background prompt already ran, so no system dialog pauses this flow
+        AppSettings.setBackgroundAccessAsked(context)
 
         ActivityScenario.launch(MainActivity::class.java).use {
             composeRule.onNodeWithText("Set up Clean SMS").assertIsDisplayed()
             composeRule.onNodeWithContentDescription("Clean SMS logo").assertIsDisplayed()
             // Already the default SMS app: the first step collapses to its completed label
             composeRule.onNodeWithTag(OnboardingTestTags.SET_DEFAULT).assertTextEquals("Completed")
-            composeRule.onNodeWithTag(BACKGROUND_BANNER_TAG).assertDoesNotExist()
             composeRule.onNodeWithTag(OnboardingTestTags.CONTINUE).assertIsEnabled().performClick()
             composeRule.onNodeWithTag(MainInboxTestTags.TABS).assertIsDisplayed()
-            composeRule.onNodeWithTag(BACKGROUND_BANNER_TAG).assertIsDisplayed()
         }
-        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
-            composeRule.onNodeWithTag(BACKGROUND_BANNER_TAG).assertIsDisplayed()
-            // Granted elsewhere (Android's prompt or settings): gone on return
-            scenario.moveToState(Lifecycle.State.STARTED)
-            shell("dumpsys deviceidle whitelist +$packageName")
-            scenario.moveToState(Lifecycle.State.RESUMED)
-            composeRule.onNodeWithTag(BACKGROUND_BANNER_TAG).assertDoesNotExist()
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            // Settings opens directly; no background-access banner takes over the top of the screen
+            composeRule.onNodeWithText("Settings").assertIsDisplayed()
+            composeRule.onNodeWithTag(SettingsTestTags.BACKGROUND).assertExists()
         }
     }
 

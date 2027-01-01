@@ -190,4 +190,14 @@ object AppSettings {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit { putBoolean(KEY_ONBOARDING_COMPLETED, completed) }
     }
+
+    private const val KEY_BACKGROUND_ACCESS_ASKED = "background_access_asked"
+
+    /** The battery-optimization prompt has been shown (or answered) once, so we never nag again. */
+    fun hasAskedBackgroundAccess(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_BACKGROUND_ACCESS_ASKED, false)
+
+    fun setBackgroundAccessAsked(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit { putBoolean(KEY_BACKGROUND_ACCESS_ASKED, true) }
+    }
 }

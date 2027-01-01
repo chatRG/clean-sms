@@ -18,6 +18,7 @@ object BackgroundAccess {
     // Doze without it (verified on API 37), so it's offered, not required; revisit if Play review objects.
     @SuppressLint("BatteryLife")
     fun request(context: Context) {
+        AppSettings.setBackgroundAccessAsked(context)
         try {
             context.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${context.packageName}".toUri()))
         } catch (e: RuntimeException) {

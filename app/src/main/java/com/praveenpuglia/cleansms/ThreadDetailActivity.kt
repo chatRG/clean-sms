@@ -1,6 +1,5 @@
 package com.praveenpuglia.cleansms
 
-import com.praveenpuglia.cleansms.ui.WithBackgroundAccessBanner
 import com.praveenpuglia.cleansms.ui.useSlideTransitions
 import android.Manifest
 import android.content.ClipData
@@ -122,55 +121,53 @@ class ThreadDetailActivity : AppCompatActivity() {
         val groupName = contactAddress?.takeIf { SenderGroups.enabled(this) }?.let(SenderBrands::headerOf)
         setContent {
             CleanSmsTheme {
-                WithBackgroundAccessBanner {
-                    Box(Modifier.fillMaxSize()) {
-                        ThreadDetailScreen(
-                            contactName = contactName ?: brandName,
-                            contactAddress = groupName ?: contactAddress,
-                            contactPhotoUri = contactPhotoUri,
-                            category = messageCategory,
-                            messages = messages,
-                            messageText = messageText,
-                            showComposer = shouldShowComposer(),
-                            selectedSimNumber = availableSims.getOrNull(selectedSimIndex)?.simSlotIndex?.plus(1),
-                            showSimSelector = availableSims.size > 1,
-                            highlightedMessageId = highlightedMessageId,
-                            scrollRequest = scrollRequest,
-                            starredIds = starredIds,
-                            onBack = ::finish,
-                            onAvatarClick = ::openContactFromHeader,
-                            onCall = ::openDialer,
-                            onMessageChange = { messageText = it },
-                            onSimToggle = {
-                                selectedSimIndex = (selectedSimIndex + 1) % availableSims.size
-                                availableSims.getOrNull(selectedSimIndex)?.let { SimSlots.announceSwitch(this@ThreadDetailActivity, it) }
-                            },
-                            onSend = {
-                                val address = contactAddress
-                                val body = messageText.trim()
-                                if (address != null && body.isNotEmpty()) sendMessage(address, body)
-                            },
-                            onHighlightFinished = {
-                                highlightInProgress = false
-                                highlightedMessageId = null
-                            },
-                            onToggleStar = { chosen -> starredIds = StarredMessages.toggle(this@ThreadDetailActivity, *chosen.map { it.id }.toLongArray()) },
-                            onReportSpam = ::reportSpam,
-                            onDelete = ::deleteMessages,
-                            onForward = { startActivity(NewMessageActivity.forwardIntent(this@ThreadDetailActivity, it.body)) },
-                            onCopy = ::copyMessages,
-                            senderRules = senderRules,
-                            onSenderRule = ::setSenderRule,
-                        )
-                        SnackbarHost(
-                            hostState = snackbarHostState,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .navigationBarsPadding()
-                                .imePadding()
-                                .padding(bottom = 96.dp),
-                        )
-                    }
+                Box(Modifier.fillMaxSize()) {
+                    ThreadDetailScreen(
+                        contactName = contactName ?: brandName,
+                        contactAddress = groupName ?: contactAddress,
+                        contactPhotoUri = contactPhotoUri,
+                        category = messageCategory,
+                        messages = messages,
+                        messageText = messageText,
+                        showComposer = shouldShowComposer(),
+                        selectedSimNumber = availableSims.getOrNull(selectedSimIndex)?.simSlotIndex?.plus(1),
+                        showSimSelector = availableSims.size > 1,
+                        highlightedMessageId = highlightedMessageId,
+                        scrollRequest = scrollRequest,
+                        starredIds = starredIds,
+                        onBack = ::finish,
+                        onAvatarClick = ::openContactFromHeader,
+                        onCall = ::openDialer,
+                        onMessageChange = { messageText = it },
+                        onSimToggle = {
+                            selectedSimIndex = (selectedSimIndex + 1) % availableSims.size
+                            availableSims.getOrNull(selectedSimIndex)?.let { SimSlots.announceSwitch(this@ThreadDetailActivity, it) }
+                        },
+                        onSend = {
+                            val address = contactAddress
+                            val body = messageText.trim()
+                            if (address != null && body.isNotEmpty()) sendMessage(address, body)
+                        },
+                        onHighlightFinished = {
+                            highlightInProgress = false
+                            highlightedMessageId = null
+                        },
+                        onToggleStar = { chosen -> starredIds = StarredMessages.toggle(this@ThreadDetailActivity, *chosen.map { it.id }.toLongArray()) },
+                        onReportSpam = ::reportSpam,
+                        onDelete = ::deleteMessages,
+                        onForward = { startActivity(NewMessageActivity.forwardIntent(this@ThreadDetailActivity, it.body)) },
+                        onCopy = ::copyMessages,
+                        senderRules = senderRules,
+                        onSenderRule = ::setSenderRule,
+                    )
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .imePadding()
+                            .padding(bottom = 96.dp),
+                    )
                 }
             }
         }

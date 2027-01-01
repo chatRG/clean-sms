@@ -27,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
-import com.praveenpuglia.cleansms.ui.WithBackgroundAccessBanner
 import com.praveenpuglia.cleansms.ui.newmessage.NewMessageScreen
 import com.praveenpuglia.cleansms.ui.newmessage.smsCounter
 import com.praveenpuglia.cleansms.ui.theme.CleanSmsTheme
@@ -62,44 +61,42 @@ class NewMessageActivity : AppCompatActivity() {
         setContent {
             val suggestions = filterContacts(recipientQuery)
             CleanSmsTheme {
-                WithBackgroundAccessBanner {
-                    Box(Modifier.fillMaxSize()) {
-                        NewMessageScreen(
-                            recipients = selectedRecipients,
-                            recipientQuery = recipientQuery,
-                            message = messageText,
-                            suggestions = suggestions,
-                            counter = smsCounter(messageText),
-                            selectedSimNumber = availableSims.getOrNull(selectedSimIndex)?.simSlotIndex?.plus(1),
-                            showSimSelector = availableSims.size > 1,
-                            onBack = ::finish,
-                            onRecipientQueryChange = { recipientQuery = it },
-                            onRecipientSelected = ::onContactSelected,
-                            onRecipientRemoved = { selectedRecipients.remove(it) },
-                            onRemoveLastRecipient = {
-                                if (recipientQuery.isEmpty() && selectedRecipients.isNotEmpty()) {
-                                    selectedRecipients.removeAt(selectedRecipients.lastIndex)
-                                    true
-                                } else {
-                                    false
-                                }
-                            },
-                            onMessageChange = { messageText = it },
-                            onSimToggle = {
-                                selectedSimIndex = (selectedSimIndex + 1) % availableSims.size
-                                availableSims.getOrNull(selectedSimIndex)?.let { SimSlots.announceSwitch(this@NewMessageActivity, it) }
-                            },
-                            onSend = ::sendMessage,
-                        )
-                        SnackbarHost(
-                            hostState = snackbarHostState,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .navigationBarsPadding()
-                                .imePadding()
-                                .padding(start = Spacing.Lg, end = Spacing.Lg, bottom = SNACKBAR_BOTTOM_CLEARANCE),
-                        )
-                    }
+                Box(Modifier.fillMaxSize()) {
+                    NewMessageScreen(
+                        recipients = selectedRecipients,
+                        recipientQuery = recipientQuery,
+                        message = messageText,
+                        suggestions = suggestions,
+                        counter = smsCounter(messageText),
+                        selectedSimNumber = availableSims.getOrNull(selectedSimIndex)?.simSlotIndex?.plus(1),
+                        showSimSelector = availableSims.size > 1,
+                        onBack = ::finish,
+                        onRecipientQueryChange = { recipientQuery = it },
+                        onRecipientSelected = ::onContactSelected,
+                        onRecipientRemoved = { selectedRecipients.remove(it) },
+                        onRemoveLastRecipient = {
+                            if (recipientQuery.isEmpty() && selectedRecipients.isNotEmpty()) {
+                                selectedRecipients.removeAt(selectedRecipients.lastIndex)
+                                true
+                            } else {
+                                false
+                            }
+                        },
+                        onMessageChange = { messageText = it },
+                        onSimToggle = {
+                            selectedSimIndex = (selectedSimIndex + 1) % availableSims.size
+                            availableSims.getOrNull(selectedSimIndex)?.let { SimSlots.announceSwitch(this@NewMessageActivity, it) }
+                        },
+                        onSend = ::sendMessage,
+                    )
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .imePadding()
+                            .padding(start = Spacing.Lg, end = Spacing.Lg, bottom = SNACKBAR_BOTTOM_CLEARANCE),
+                    )
                 }
             }
         }

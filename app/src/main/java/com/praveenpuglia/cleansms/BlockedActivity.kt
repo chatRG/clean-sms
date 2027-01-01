@@ -25,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.praveenpuglia.cleansms.ui.WithBackgroundAccessBanner
 import com.praveenpuglia.cleansms.ui.blocked.BlockedItem
 import com.praveenpuglia.cleansms.ui.blocked.BlockedScreen
 import com.praveenpuglia.cleansms.ui.theme.CleanSmsTheme
@@ -52,20 +51,18 @@ class BlockedActivity : AppCompatActivity() {
         useSlideTransitions()
         setContent {
             CleanSmsTheme {
-                WithBackgroundAccessBanner {
-                    Box(Modifier.fillMaxSize()) {
-                        BlockedScreen(blocked.items, onOpen = ::open, onUnblock = blocked::unblock, onBack = ::finish)
-                        val message = blocked.message
-                        LaunchedEffect(message) {
-                            val res = message ?: return@LaunchedEffect
-                            snackbarHostState.showSnackbar(getString(res))
-                            blocked.consumeMessage(res)
-                        }
-                        SnackbarHost(
-                            hostState = snackbarHostState,
-                            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(Spacing.Lg),
-                        )
+                Box(Modifier.fillMaxSize()) {
+                    BlockedScreen(blocked.items, onOpen = ::open, onUnblock = blocked::unblock, onBack = ::finish)
+                    val message = blocked.message
+                    LaunchedEffect(message) {
+                        val res = message ?: return@LaunchedEffect
+                        snackbarHostState.showSnackbar(getString(res))
+                        blocked.consumeMessage(res)
                     }
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(Spacing.Lg),
+                    )
                 }
             }
         }

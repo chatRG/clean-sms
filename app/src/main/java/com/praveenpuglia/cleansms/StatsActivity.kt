@@ -15,7 +15,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
-import com.praveenpuglia.cleansms.ui.WithBackgroundAccessBanner
 import com.praveenpuglia.cleansms.ui.stats.StatsMessageRecord
 import com.praveenpuglia.cleansms.ui.stats.StatsScreen
 import com.praveenpuglia.cleansms.ui.theme.CleanSmsTheme
@@ -37,13 +36,11 @@ class StatsActivity : AppCompatActivity() {
 
         setContent {
             CleanSmsTheme {
-                WithBackgroundAccessBanner {
-                    StatsScreen(
-                        records = records,
-                        loadFailed = loadFailed,
-                        onBack = { onBackPressedDispatcher.onBackPressed() },
-                    )
-                }
+                StatsScreen(
+                    records = records,
+                    loadFailed = loadFailed,
+                    onBack = { onBackPressedDispatcher.onBackPressed() },
+                )
             }
         }
         loadStats()

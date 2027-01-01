@@ -23,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.praveenpuglia.cleansms.ui.WithBackgroundAccessBanner
 import com.praveenpuglia.cleansms.ui.theme.CleanSmsTheme
 import com.praveenpuglia.cleansms.ui.theme.Spacing
 import com.praveenpuglia.cleansms.ui.trash.OpenedTrash
@@ -51,28 +50,26 @@ class TrashActivity : AppCompatActivity() {
         useSlideTransitions()
         setContent {
             CleanSmsTheme {
-                WithBackgroundAccessBanner {
-                    Box(Modifier.fillMaxSize()) {
-                        TrashScreen(
-                            items = trash.items,
-                            opened = trash.opened,
-                            onOpen = trash::open,
-                            onClose = { trash.opened = null },
-                            onBack = ::finish,
-                            onRestore = trash::restore,
-                            onDeleteForever = trash::deleteForever,
-                        )
-                        val message = trash.message
-                        LaunchedEffect(message) {
-                            val res = message ?: return@LaunchedEffect
-                            snackbarHostState.showSnackbar(getString(res))
-                            trash.consumeMessage(res)
-                        }
-                        SnackbarHost(
-                            hostState = snackbarHostState,
-                            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(Spacing.Lg),
-                        )
+                Box(Modifier.fillMaxSize()) {
+                    TrashScreen(
+                        items = trash.items,
+                        opened = trash.opened,
+                        onOpen = trash::open,
+                        onClose = { trash.opened = null },
+                        onBack = ::finish,
+                        onRestore = trash::restore,
+                        onDeleteForever = trash::deleteForever,
+                    )
+                    val message = trash.message
+                    LaunchedEffect(message) {
+                        val res = message ?: return@LaunchedEffect
+                        snackbarHostState.showSnackbar(getString(res))
+                        trash.consumeMessage(res)
                     }
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(Spacing.Lg),
+                    )
                 }
             }
         }

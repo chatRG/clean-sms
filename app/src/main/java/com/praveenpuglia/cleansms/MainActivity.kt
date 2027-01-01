@@ -51,7 +51,6 @@ import androidx.compose.ui.unit.dp
 import com.praveenpuglia.cleansms.reminders.RemindersViewModel
 import com.praveenpuglia.cleansms.ui.MainNavigationRail
 import com.praveenpuglia.cleansms.ui.MainTab
-import com.praveenpuglia.cleansms.ui.WithBackgroundAccessBanner
 import com.praveenpuglia.cleansms.ui.adaptive.WindowWidth
 import com.praveenpuglia.cleansms.ui.adaptive.rememberWindowWidth
 import com.praveenpuglia.cleansms.ui.reminders.RemindersScreen
@@ -130,7 +129,7 @@ class MainActivity : AppCompatActivity() {
                         onContinue = ::completeOnboarding,
                     )
                 } else {
-                    WithBackgroundAccessBanner { MainContent() }
+                    MainContent()
                 }
             }
         }
@@ -234,6 +233,14 @@ class MainActivity : AppCompatActivity() {
             showInstructionsUi()
             ActivityCompat.requestPermissions(this, requestedPermissions, PERMISSION_REQUEST_CODE)
         }
+        maybeRequestBackgroundAccess()
+    }
+
+    /** Android only exempts an app from battery optimization after the user confirms its dialog, so ask once automatically. */
+    private fun maybeRequestBackgroundAccess() {
+        if (showOnboarding || !hasReadPermission()) return
+        if (BackgroundAccess.isAllowed(this) || AppSettings.hasAskedBackgroundAccess(this)) return
+        BackgroundAccess.request(this)
     }
 
     @Composable
@@ -603,6 +610,7 @@ class MainActivity : AppCompatActivity() {
         if (requestCode == PERMISSION_REQUEST_CODE) {
             if (hasReadPermission()) {
                 showThreadsUi()
+                maybeRequestBackgroundAccess()
             } else {
                 showInstructionsUi()
             }

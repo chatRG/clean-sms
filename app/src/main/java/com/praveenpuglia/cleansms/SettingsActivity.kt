@@ -83,7 +83,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.praveenpuglia.cleansms.ui.ConnectedChoiceRow
 import com.praveenpuglia.cleansms.ui.NewDot
-import com.praveenpuglia.cleansms.ui.WithBackgroundAccessBanner
 import com.praveenpuglia.cleansms.ui.adaptive.readableWidth
 import com.praveenpuglia.cleansms.ui.components.AppIconButton
 import com.praveenpuglia.cleansms.ui.components.BulletList
@@ -160,85 +159,86 @@ private fun SettingsActivity.showSettingsContent(section: SettingsSection?) {
         var showSenderLogos by remember(resumes) { mutableStateOf(AppSettings.getShowSenderLogos(this)) }
         var deliveryReports by remember(resumes) { mutableStateOf(AppSettings.getDeliveryReportsEnabled(this)) }
         var otpAutoDeleteAfter by remember(resumes) { mutableStateOf(AppSettings.getOtpAutoDeleteAfter(this)) }
+        val backgroundAllowed = BackgroundAccess.isAllowed(this)
 
         CleanSmsTheme {
-            WithBackgroundAccessBanner {
-                SettingsScreen(
-                    section = section,
-                    onOpenSection = { startActivity(SettingsActivity.intent(this, it)) },
-                    themeMode = themeMode,
-                    fontFamily = fontFamily,
-                    defaultTab = defaultTab,
-                    allTabEnabled = allTabEnabled,
-                    groupSenders = groupSenders,
-                    promoNotificationsEnabled = promoNotificationsEnabled,
-                    showSenderLogos = showSenderLogos,
-                    deliveryReports = deliveryReports,
-                    otpAutoDeleteAfter = otpAutoDeleteAfter,
-                    versionName = BuildConfig.VERSION_NAME,
-                    onBack = ::finish,
-                    onThemeSelected = { selected ->
-                        themeMode = selected
-                        AppSettings.setThemeMode(this, selected)
-                        AppCompatDelegate.setDefaultNightMode(selected)
-                    },
-                    onFontSelected = { selected ->
-                        if (selected != fontFamily) {
-                            fontFamily = selected
-                            AppSettings.setFontFamily(this, selected)
-                            recreate()
-                        }
-                    },
-                    onDefaultTabSelected = { selected ->
-                        defaultTab = selected
-                        AppSettings.setDefaultTab(this, selected)
-                    },
-                    onAllTabChanged = { enabled ->
-                        allTabEnabled = enabled
-                        AppSettings.setAllTabEnabled(this, enabled)
-                        if (!enabled && defaultTab == AppSettings.DefaultTab.ALL) {
-                            defaultTab = AppSettings.DefaultTab.OTP
-                            AppSettings.setDefaultTab(this, AppSettings.DefaultTab.OTP)
-                        }
-                    },
-                    onGroupSendersChanged = { enabled ->
-                        groupSenders = enabled
-                        AppSettings.setGroupSenders(this, enabled)
-                    },
-                    onPromoNotificationsChanged = { enabled ->
-                        promoNotificationsEnabled = enabled
-                        AppSettings.setPromoNotificationsEnabled(this, enabled)
-                    },
-                    onShowSenderLogosChanged = { enabled ->
-                        showSenderLogos = enabled
-                        AppSettings.setShowSenderLogos(this, enabled)
-                    },
-                    onDeliveryReportsChanged = { enabled ->
-                        deliveryReports = enabled
-                        AppSettings.setDeliveryReportsEnabled(this, enabled)
-                    },
-                    countOtpsDeletedNow = { after, includeExisting ->
-                        val on = AppSettings.getOtpAutoDeleteAfter(this).isPositive()
-                        when {
-                            on -> OtpCleanupReceiver.countDue(this, after, since = AppSettings.getOtpCleanupWatermark(this))
-                            includeExisting -> OtpCleanupReceiver.countDue(this, after, since = 0L)
-                            else -> 0
-                        }
-                    },
-                    onOtpAutoDeleteSaved = { after, includeExisting ->
-                        otpAutoDeleteAfter = after
-                        AppSettings.setOtpAutoDeleteAfter(this, after, includeExisting)
-                        OtpCleanupReceiver.request(this)
-                    },
-                    onTermsClick = { openUrl("https://clean-sms.praveenpuglia.com/tnc") },
-                    onPrivacyClick = { openUrl("https://clean-sms.praveenpuglia.com/privacy-policy") },
-                    onOpenTrash = { startActivity(TrashActivity.intent(this)) },
-                    onOpenBlocked = { startActivity(BlockedActivity.intent(this)) },
-                    onOpenStats = { startActivity(Intent(this, StatsActivity::class.java)) },
+            SettingsScreen(
+                section = section,
+                onOpenSection = { startActivity(SettingsActivity.intent(this, it)) },
+                themeMode = themeMode,
+                fontFamily = fontFamily,
+                defaultTab = defaultTab,
+                allTabEnabled = allTabEnabled,
+                groupSenders = groupSenders,
+                promoNotificationsEnabled = promoNotificationsEnabled,
+                showSenderLogos = showSenderLogos,
+                deliveryReports = deliveryReports,
+                otpAutoDeleteAfter = otpAutoDeleteAfter,
+                backgroundAllowed = backgroundAllowed,
+                versionName = BuildConfig.VERSION_NAME,
+                onBack = ::finish,
+                onThemeSelected = { selected ->
+                    themeMode = selected
+                    AppSettings.setThemeMode(this, selected)
+                    AppCompatDelegate.setDefaultNightMode(selected)
+                },
+                onFontSelected = { selected ->
+                    if (selected != fontFamily) {
+                        fontFamily = selected
+                        AppSettings.setFontFamily(this, selected)
+                        recreate()
+                    }
+                },
+                onDefaultTabSelected = { selected ->
+                    defaultTab = selected
+                    AppSettings.setDefaultTab(this, selected)
+                },
+                onAllTabChanged = { enabled ->
+                    allTabEnabled = enabled
+                    AppSettings.setAllTabEnabled(this, enabled)
+                    if (!enabled && defaultTab == AppSettings.DefaultTab.ALL) {
+                        defaultTab = AppSettings.DefaultTab.OTP
+                        AppSettings.setDefaultTab(this, AppSettings.DefaultTab.OTP)
+                    }
+                },
+                onGroupSendersChanged = { enabled ->
+                    groupSenders = enabled
+                    AppSettings.setGroupSenders(this, enabled)
+                },
+                onPromoNotificationsChanged = { enabled ->
+                    promoNotificationsEnabled = enabled
+                    AppSettings.setPromoNotificationsEnabled(this, enabled)
+                },
+                onShowSenderLogosChanged = { enabled ->
+                    showSenderLogos = enabled
+                    AppSettings.setShowSenderLogos(this, enabled)
+                },
+                onDeliveryReportsChanged = { enabled ->
+                    deliveryReports = enabled
+                    AppSettings.setDeliveryReportsEnabled(this, enabled)
+                },
+                countOtpsDeletedNow = { after, includeExisting ->
+                    val on = AppSettings.getOtpAutoDeleteAfter(this).isPositive()
+                    when {
+                        on -> OtpCleanupReceiver.countDue(this, after, since = AppSettings.getOtpCleanupWatermark(this))
+                        includeExisting -> OtpCleanupReceiver.countDue(this, after, since = 0L)
+                        else -> 0
+                    }
+                },
+                onOtpAutoDeleteSaved = { after, includeExisting ->
+                    otpAutoDeleteAfter = after
+                    AppSettings.setOtpAutoDeleteAfter(this, after, includeExisting)
+                    OtpCleanupReceiver.request(this)
+                },
+                onTermsClick = { openUrl("https://clean-sms.praveenpuglia.com/tnc") },
+                onPrivacyClick = { openUrl("https://clean-sms.praveenpuglia.com/privacy-policy") },
+                onOpenTrash = { startActivity(TrashActivity.intent(this)) },
+                onOpenBlocked = { startActivity(BlockedActivity.intent(this)) },
+                onOpenStats = { startActivity(Intent(this, StatsActivity::class.java)) },
+                onAllowBackground = { BackgroundAccess.request(this) },
                 )
             }
         }
-    }
 }
 
 object SettingsTestTags {
@@ -256,6 +256,7 @@ object SettingsTestTags {
     const val TRASH = "settings_trash"
     const val BLOCKED = "settings_blocked"
     const val STATS = "settings_stats"
+    const val BACKGROUND = "settings_background"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -272,6 +273,7 @@ private fun SettingsScreen(
     showSenderLogos: Boolean,
     deliveryReports: Boolean,
     otpAutoDeleteAfter: Duration,
+    backgroundAllowed: Boolean,
     versionName: String,
     onBack: () -> Unit,
     onThemeSelected: (Int) -> Unit,
@@ -289,6 +291,7 @@ private fun SettingsScreen(
     onOpenTrash: () -> Unit,
     onOpenBlocked: () -> Unit,
     onOpenStats: () -> Unit,
+    onAllowBackground: () -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -351,6 +354,14 @@ private fun SettingsScreen(
                                 entry = SettingsSection.NOTIFICATIONS,
                                 summary = notificationsSummary,
                                 onClick = { onOpenSection(SettingsSection.NOTIFICATIONS) },
+                            )
+                            SettingsRowDivider()
+                            SettingsActivityMenuRow(
+                                icon = R.drawable.ic_sync_alt,
+                                title = stringResource(R.string.settings_background_title),
+                                summary = stringResource(if (backgroundAllowed) R.string.settings_background_on else R.string.settings_background_off),
+                                testTag = SettingsTestTags.BACKGROUND,
+                                onClick = onAllowBackground,
                             )
                             SettingsRowDivider()
                             SettingsActivityMenuRow(

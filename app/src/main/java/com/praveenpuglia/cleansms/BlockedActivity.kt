@@ -1,6 +1,8 @@
 package com.praveenpuglia.cleansms
 
 import android.app.Application
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.provider.Telephony
 import android.util.Log
@@ -35,6 +37,10 @@ import kotlinx.coroutines.withContext
 
 /** Blocked senders and their conversations, to read or unblock. */
 class BlockedActivity : AppCompatActivity() {
+    companion object {
+        fun intent(context: Context): Intent = Intent(context, BlockedActivity::class.java)
+    }
+
     private val blocked: BlockedViewModel by viewModels()
     private val snackbarHostState = SnackbarHostState()
 

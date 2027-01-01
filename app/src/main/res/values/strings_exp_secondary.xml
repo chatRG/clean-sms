@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings entries for Trash and Blocked -->
+    <string name="exp_secondary_settings_summary_trash">Restore or delete messages you removed</string>
+    <string name="exp_secondary_settings_summary_blocked">Senders whose messages stay out of your inbox</string>
+</resources>

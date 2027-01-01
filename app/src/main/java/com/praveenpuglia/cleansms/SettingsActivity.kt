@@ -16,9 +16,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -240,6 +241,8 @@ private fun SettingsActivity.showSettingsContent(section: SettingsSection?) {
                     },
                     onTermsClick = { openUrl("https://clean-sms.praveenpuglia.com/tnc") },
                     onPrivacyClick = { openUrl("https://clean-sms.praveenpuglia.com/privacy-policy") },
+                    onOpenTrash = { startActivity(TrashActivity.intent(this)) },
+                    onOpenBlocked = { startActivity(BlockedActivity.intent(this)) },
                 )
             }
         }
@@ -259,6 +262,8 @@ object SettingsTestTags {
     const val OTP_AUTO_DELETE_DIALOG = "settings_otp_auto_delete_dialog"
     const val OTP_AUTO_DELETE_SLIDER = "settings_otp_auto_delete_slider"
     const val OTP_AUTO_DELETE_EXISTING = "settings_otp_auto_delete_existing"
+    const val TRASH = "settings_trash"
+    const val BLOCKED = "settings_blocked"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -291,6 +296,8 @@ private fun SettingsScreen(
     onOtpAutoDeleteSaved: (after: Duration, includeExisting: Boolean) -> Unit,
     onTermsClick: () -> Unit,
     onPrivacyClick: () -> Unit,
+    onOpenTrash: () -> Unit,
+    onOpenBlocked: () -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -313,7 +320,8 @@ private fun SettingsScreen(
                     .fillMaxSize()
                     .readableWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = Spacing.Page, vertical = Spacing.Sm),
+                    .padding(horizontal = Spacing.Page)
+                    .padding(top = Spacing.Sm, bottom = Spacing.Xxl),
             ) {
                 when (section) {
                     null -> {
@@ -333,44 +341,70 @@ private fun SettingsScreen(
                             ),
                         )
                         SettingsLabel(stringResource(R.string.settings_group_app), topPadding = 0.dp)
-                        SettingsSectionMenuRow(
-                            entry = SettingsSection.APPEARANCE,
-                            summary = appearanceSummary,
-                            onClick = { onOpenSection(SettingsSection.APPEARANCE) },
-                        )
+                        SettingsGroup {
+                            SettingsSectionMenuRow(
+                                entry = SettingsSection.APPEARANCE,
+                                summary = appearanceSummary,
+                                onClick = { onOpenSection(SettingsSection.APPEARANCE) },
+                            )
+                        }
                         SettingsLabel(stringResource(R.string.settings_group_messages), topPadding = Spacing.Xl)
-                        SettingsSectionMenuRow(
-                            entry = SettingsSection.INBOX,
-                            summary = stringResource(R.string.settings_summary_opens_on, stringResource(defaultTab.labelResource())),
-                            onClick = { onOpenSection(SettingsSection.INBOX) },
-                        )
-                        SettingsSectionMenuRow(
-                            entry = SettingsSection.NOTIFICATIONS,
-                            summary = notificationsSummary,
-                            onClick = { onOpenSection(SettingsSection.NOTIFICATIONS) },
-                        )
-                        SettingsSectionMenuRow(
-                            entry = SettingsSection.EXPERIMENTAL,
-                            summary = stringResource(
-                                if (features[ExperimentalFeature.HIGHLIGHTS] == true) R.string.settings_summary_highlights_on
-                                else R.string.settings_summary_highlights_off,
-                            ),
-                            onClick = { onOpenSection(SettingsSection.EXPERIMENTAL) },
-                        )
+                        SettingsGroup {
+                            SettingsSectionMenuRow(
+                                entry = SettingsSection.INBOX,
+                                summary = stringResource(R.string.settings_summary_opens_on, stringResource(defaultTab.labelResource())),
+                                onClick = { onOpenSection(SettingsSection.INBOX) },
+                            )
+                            SettingsRowDivider()
+                            SettingsSectionMenuRow(
+                                entry = SettingsSection.NOTIFICATIONS,
+                                summary = notificationsSummary,
+                                onClick = { onOpenSection(SettingsSection.NOTIFICATIONS) },
+                            )
+                            SettingsRowDivider()
+                            SettingsSectionMenuRow(
+                                entry = SettingsSection.EXPERIMENTAL,
+                                summary = stringResource(
+                                    if (features[ExperimentalFeature.HIGHLIGHTS] == true) R.string.settings_summary_highlights_on
+                                    else R.string.settings_summary_highlights_off,
+                                ),
+                                onClick = { onOpenSection(SettingsSection.EXPERIMENTAL) },
+                            )
+                            SettingsRowDivider()
+                            SettingsActivityMenuRow(
+                                icon = R.drawable.ic_delete,
+                                title = stringResource(R.string.trash_title),
+                                summary = stringResource(R.string.exp_secondary_settings_summary_trash),
+                                testTag = SettingsTestTags.TRASH,
+                                onClick = onOpenTrash,
+                            )
+                            SettingsRowDivider()
+                            SettingsActivityMenuRow(
+                                icon = R.drawable.ic_block,
+                                title = stringResource(R.string.blocked_title),
+                                summary = stringResource(R.string.exp_secondary_settings_summary_blocked),
+                                testTag = SettingsTestTags.BLOCKED,
+                                onClick = onOpenBlocked,
+                            )
+                        }
                         SettingsLabel(stringResource(R.string.settings_group_data), topPadding = Spacing.Xl)
-                        SettingsSectionMenuRow(
-                            entry = SettingsSection.BACKUP,
-                            summary = stringResource(R.string.settings_summary_backup),
-                            onClick = { onOpenSection(SettingsSection.BACKUP) },
-                        )
+                        SettingsGroup {
+                            SettingsSectionMenuRow(
+                                entry = SettingsSection.BACKUP,
+                                summary = stringResource(R.string.settings_summary_backup),
+                                onClick = { onOpenSection(SettingsSection.BACKUP) },
+                            )
+                        }
                         SettingsLabel(stringResource(R.string.settings_group_support), topPadding = Spacing.Xl)
-                        DonateRow()
+                        SettingsGroup { DonateRow() }
                         SettingsLabel(stringResource(R.string.settings_group_about), topPadding = Spacing.Xl)
-                        SettingsSectionMenuRow(
-                            entry = SettingsSection.ABOUT,
-                            summary = stringResource(R.string.settings_summary_version, versionName),
-                            onClick = { onOpenSection(SettingsSection.ABOUT) },
-                        )
+                        SettingsGroup {
+                            SettingsSectionMenuRow(
+                                entry = SettingsSection.ABOUT,
+                                summary = stringResource(R.string.settings_summary_version, versionName),
+                                onClick = { onOpenSection(SettingsSection.ABOUT) },
+                            )
+                        }
                         Column(Modifier.padding(top = Spacing.Xl)) { DebugSettings.Content() }
                     }
                     SettingsSection.APPEARANCE -> {
@@ -378,68 +412,85 @@ private fun SettingsScreen(
                         ThemeSelector(themeMode, onThemeSelected)
                         SettingsLabel(stringResource(R.string.settings_font_label), topPadding = Spacing.Lg)
                         FontSelector(fontFamily, onFontSelected)
-                        SettingsSwitchRow(
-                            title = stringResource(R.string.settings_sender_logos_title),
-                            subtitle = stringResource(R.string.settings_sender_logos_subtitle),
-                            checked = showSenderLogos,
-                            testTag = SettingsTestTags.SENDER_LOGOS,
-                            onCheckedChange = onShowSenderLogosChanged,
-                        )
+                        SettingsGroup {
+                            SettingsSwitchRow(
+                                title = stringResource(R.string.settings_sender_logos_title),
+                                subtitle = stringResource(R.string.settings_sender_logos_subtitle),
+                                checked = showSenderLogos,
+                                testTag = SettingsTestTags.SENDER_LOGOS,
+                                onCheckedChange = onShowSenderLogosChanged,
+                            )
+                        }
                     }
                     SettingsSection.INBOX -> {
-                        DefaultTabRow(defaultTab, allTabEnabled, onDefaultTabSelected)
-                        SettingsSwitchRow(
-                            title = stringResource(R.string.settings_all_tab_title),
-                            subtitle = stringResource(R.string.settings_all_tab_subtitle),
-                            checked = allTabEnabled,
-                            testTag = SettingsTestTags.ALL_TAB,
-                            onCheckedChange = onAllTabChanged,
-                        )
-                        SettingsSwitchRow(
-                            title = stringResource(R.string.settings_group_senders_title),
-                            subtitle = stringResource(R.string.settings_group_senders_subtitle),
-                            checked = groupSenders,
-                            testTag = SettingsTestTags.GROUP_SENDERS,
-                            onCheckedChange = onGroupSendersChanged,
-                            info = stringArrayResource(R.array.settings_group_senders_info).toList(),
-                        )
-                        OtpAutoDeleteRow(otpAutoDeleteAfter, countOtpsDeletedNow, onOtpAutoDeleteSaved)
+                        SettingsGroup {
+                            DefaultTabRow(defaultTab, allTabEnabled, onDefaultTabSelected)
+                            SettingsRowDivider()
+                            SettingsSwitchRow(
+                                title = stringResource(R.string.settings_all_tab_title),
+                                subtitle = stringResource(R.string.settings_all_tab_subtitle),
+                                checked = allTabEnabled,
+                                testTag = SettingsTestTags.ALL_TAB,
+                                onCheckedChange = onAllTabChanged,
+                            )
+                            SettingsRowDivider()
+                            SettingsSwitchRow(
+                                title = stringResource(R.string.settings_group_senders_title),
+                                subtitle = stringResource(R.string.settings_group_senders_subtitle),
+                                checked = groupSenders,
+                                testTag = SettingsTestTags.GROUP_SENDERS,
+                                onCheckedChange = onGroupSendersChanged,
+                                info = stringArrayResource(R.array.settings_group_senders_info).toList(),
+                            )
+                            SettingsRowDivider()
+                            OtpAutoDeleteRow(otpAutoDeleteAfter, countOtpsDeletedNow, onOtpAutoDeleteSaved)
+                        }
                     }
                     SettingsSection.NOTIFICATIONS -> {
-                        SettingsSwitchRow(
-                            title = stringResource(R.string.settings_promo_notifications_title),
-                            subtitle = stringResource(R.string.settings_promo_notifications_subtitle),
-                            checked = promoNotificationsEnabled,
-                            testTag = SettingsTestTags.PROMO_NOTIFICATIONS,
-                            onCheckedChange = onPromoNotificationsChanged,
-                        )
-                        SettingsSwitchRow(
-                            title = stringResource(R.string.settings_delivery_reports_title),
-                            subtitle = stringResource(R.string.settings_delivery_reports_subtitle),
-                            checked = deliveryReports,
-                            testTag = SettingsTestTags.DELIVERY_REPORTS,
-                            onCheckedChange = onDeliveryReportsChanged,
-                        )
+                        SettingsGroup {
+                            SettingsSwitchRow(
+                                title = stringResource(R.string.settings_promo_notifications_title),
+                                subtitle = stringResource(R.string.settings_promo_notifications_subtitle),
+                                checked = promoNotificationsEnabled,
+                                testTag = SettingsTestTags.PROMO_NOTIFICATIONS,
+                                onCheckedChange = onPromoNotificationsChanged,
+                            )
+                            SettingsRowDivider()
+                            SettingsSwitchRow(
+                                title = stringResource(R.string.settings_delivery_reports_title),
+                                subtitle = stringResource(R.string.settings_delivery_reports_subtitle),
+                                checked = deliveryReports,
+                                testTag = SettingsTestTags.DELIVERY_REPORTS,
+                                onCheckedChange = onDeliveryReportsChanged,
+                            )
+                        }
                     }
-                    SettingsSection.EXPERIMENTAL -> ExperimentalFeature.entries.forEach { feature ->
-                        SettingsSwitchRow(
-                            title = stringResource(feature.title),
-                            subtitle = stringResource(feature.description),
-                            checked = features.getValue(feature),
-                            testTag = SettingsTestTags.feature(feature),
-                            onCheckedChange = { onFeatureChanged(feature, it) },
-                        )
+                    SettingsSection.EXPERIMENTAL -> SettingsGroup {
+                        ExperimentalFeature.entries.forEachIndexed { index, feature ->
+                            if (index > 0) SettingsRowDivider()
+                            SettingsSwitchRow(
+                                title = stringResource(feature.title),
+                                subtitle = stringResource(feature.description),
+                                checked = features.getValue(feature),
+                                testTag = SettingsTestTags.feature(feature),
+                                onCheckedChange = { onFeatureChanged(feature, it) },
+                            )
+                        }
                     }
                     SettingsSection.BACKUP -> Column(Modifier.padding(top = Spacing.Sm)) { BackupSection() }
                     SettingsSection.ABOUT -> {
-                        Column(modifier = Modifier.padding(vertical = Spacing.Sm)) {
-                            Text(stringResource(R.string.settings_version), style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                text = versionName,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(top = Spacing.Xs),
-                            )
+                        SettingsGroup {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Spacing.Lg, vertical = Spacing.Md),
+                            ) {
+                                Text(stringResource(R.string.settings_version), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                                Text(
+                                    text = versionName,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelLargeEmphasized,
+                                )
+                            }
                         }
                         SettingsDivider()
                         SettingsLink(stringResource(R.string.settings_terms), onTermsClick)
@@ -458,13 +509,36 @@ private fun SettingsScreen(
     }
 }
 
+/** A tonal surface that groups a section's rows: one calm container per group, never a card per row. */
+@Composable
+private fun SettingsGroup(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        content = { Column(content = content) },
+    )
+}
+
+/** A hairline between rows of the same group, inset to the row's text column. */
+@Composable
+private fun SettingsRowDivider() {
+    HorizontalDivider(
+        color = MaterialTheme.colorScheme.outlineVariant,
+        modifier = Modifier.padding(start = Spacing.Lg, end = Spacing.Lg),
+    )
+}
+
 /** A row on the main settings screen: what it leads to, and how that's set now. */
 @Composable
 private fun SettingsMenuRow(@DrawableRes icon: Int, title: String, summary: String, modifier: Modifier) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.Lg),
-        modifier = Modifier.fillMaxWidth().then(modifier).heightIn(min = 72.dp).padding(vertical = Spacing.Sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
+        modifier = Modifier.fillMaxWidth().then(modifier).heightIn(min = 64.dp).padding(horizontal = Spacing.Lg, vertical = Spacing.Sm),
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f)) {
@@ -494,6 +568,28 @@ private fun SettingsSectionMenuRow(
         summary = summary,
         modifier = Modifier
             .testTag(SettingsTestTags.section(entry))
+            .rowClickable(
+                onClick = onClick,
+                onClickLabel = stringResource(R.string.settings_open_section, title),
+            ),
+    )
+}
+
+/** A row on the main settings screen that opens another screen of its own. */
+@Composable
+private fun SettingsActivityMenuRow(
+    @DrawableRes icon: Int,
+    title: String,
+    summary: String,
+    testTag: String,
+    onClick: () -> Unit,
+) {
+    SettingsMenuRow(
+        icon = icon,
+        title = title,
+        summary = summary,
+        modifier = Modifier
+            .testTag(testTag)
             .rowClickable(
                 onClick = onClick,
                 onClickLabel = stringResource(R.string.settings_open_section, title),
@@ -612,12 +708,18 @@ private fun DonateRow() {
 private fun WhatsNewButton(versionName: String) {
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
-    AppIconButton(onClick = {
-        open = true
-        WhatsNew.markSeen(context)
-    }) {
+    // A labelled action instead of an ambiguous glyph: the dot only flags that something is new.
+    TextButton(
+        onClick = {
+            open = true
+            WhatsNew.markSeen(context)
+        },
+        shapes = ButtonDefaults.shapes(),
+        contentPadding = PaddingValues(horizontal = Spacing.Md, vertical = Spacing.Sm),
+        modifier = Modifier.heightIn(min = 48.dp),
+    ) {
         BadgedBox(badge = { if (WhatsNew.unseen) NewDot() }) {
-            Icon(painterResource(R.drawable.ic_new_releases), contentDescription = stringResource(R.string.whats_new))
+            Text(stringResource(R.string.whats_new), style = MaterialTheme.typography.labelLarge)
         }
     }
     if (open) {
@@ -664,7 +766,8 @@ private fun SettingInfo(title: String, points: List<String>, modifier: Modifier 
 private fun SettingsLabel(text: String, topPadding: androidx.compose.ui.unit.Dp) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleMedium,
+        style = MaterialTheme.typography.labelLargeEmphasized,
+        color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(top = topPadding, bottom = Spacing.Sm),
     )
 }
@@ -764,7 +867,8 @@ private fun OtpAutoDeleteRow(
                 onClick = { editing = true },
                 onClickLabel = stringResource(R.string.settings_otp_auto_delete_change),
             )
-            .padding(vertical = Spacing.Sm),
+            .heightIn(min = 64.dp)
+            .padding(horizontal = Spacing.Lg, vertical = Spacing.Sm),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(stringResource(R.string.settings_otp_auto_delete_title), style = MaterialTheme.typography.titleMedium)
@@ -775,13 +879,19 @@ private fun OtpAutoDeleteRow(
                 modifier = Modifier.padding(top = Spacing.Xxs),
             )
         }
-        Text(
-            text = if (after.isPositive()) stringResource(R.string.settings_otp_auto_delete_after, durationLabel(after))
-            else stringResource(R.string.settings_otp_auto_delete_never),
-            color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(start = Spacing.Lg),
-        )
+        Surface(
+            shape = MaterialTheme.shapes.small,
+            color = if (after.isPositive()) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+            modifier = Modifier.padding(start = Spacing.Sm),
+        ) {
+            Text(
+                text = if (after.isPositive()) stringResource(R.string.settings_otp_auto_delete_after, durationLabel(after))
+                else stringResource(R.string.settings_otp_auto_delete_never),
+                color = if (after.isPositive()) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(horizontal = Spacing.Md, vertical = Spacing.Xs),
+            )
+        }
     }
     if (editing) {
         OtpAutoDeleteDialog(
@@ -955,7 +1065,8 @@ private fun <T> SettingsDropdownRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = Spacing.Sm),
+            .heightIn(min = 64.dp)
+            .padding(horizontal = Spacing.Lg, vertical = Spacing.Sm),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
@@ -975,9 +1086,11 @@ private fun <T> SettingsDropdownRow(
             TextButton(
                 onClick = { expanded = true },
                 shapes = ButtonDefaults.shapes(),
+                colors = ButtonDefaults.filledTonalButtonColors(),
                 modifier = Modifier
                     .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                    .testTag(testTag),
+                    .testTag(testTag)
+                    .heightIn(min = 48.dp),
             ) {
                 Text(selectedLabel)
                 Icon(
@@ -1024,7 +1137,8 @@ private fun SettingsSwitchRow(
                 role = Role.Switch,
                 onValueChange = onCheckedChange,
             )
-            .padding(vertical = 8.dp),
+            .heightIn(min = 64.dp)
+            .padding(horizontal = Spacing.Lg, vertical = Spacing.Sm),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
@@ -1034,14 +1148,14 @@ private fun SettingsSwitchRow(
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 2, // anything longer belongs behind the ?
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = Modifier.padding(top = Spacing.Xxs),
             )
         }
         if (info != null) SettingInfo(title, info)
         Switch(
             checked = checked,
             onCheckedChange = null,
-            modifier = Modifier.padding(start = if (info != null) 4.dp else 16.dp),
+            modifier = Modifier.padding(start = if (info != null) Spacing.Xs else Spacing.Md),
         )
     }
 }
@@ -1050,7 +1164,7 @@ private fun SettingsSwitchRow(
 private fun SettingsDivider() {
     HorizontalDivider(
         color = MaterialTheme.colorScheme.outlineVariant,
-        modifier = Modifier.padding(vertical = 4.dp),
+        modifier = Modifier.padding(vertical = Spacing.Xs),
     )
 }
 
@@ -1061,8 +1175,9 @@ private fun SettingsLink(text: String, onClick: () -> Unit) {
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 16.dp),
+            .heightIn(min = 56.dp)
+            .rowClickable(onClick = onClick)
+            .padding(vertical = Spacing.Lg),
     )
 }
 

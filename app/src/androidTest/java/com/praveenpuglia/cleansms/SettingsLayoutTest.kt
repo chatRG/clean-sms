@@ -71,6 +71,23 @@ class SettingsLayoutTest {
     }
 
     @Test
+    fun mainScreenOpensTrashAndBlocked() {
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            composeRule.onNodeWithTag(SettingsTestTags.TRASH).performScrollTo().performClick()
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(SettingsTestTags.TRASH).fetchSemanticsNodes().isEmpty() }
+            composeRule.onNodeWithText(context.getString(R.string.trash_title)).assertIsDisplayed()
+            composeRule.onNodeWithContentDescription("Back").performClick()
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(SettingsTestTags.TRASH).fetchSemanticsNodes().isNotEmpty() }
+
+            composeRule.onNodeWithTag(SettingsTestTags.BLOCKED).performScrollTo().performClick()
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(SettingsTestTags.BLOCKED).fetchSemanticsNodes().isEmpty() }
+            composeRule.onNodeWithText(context.getString(R.string.blocked_title)).assertIsDisplayed()
+            composeRule.onNodeWithContentDescription("Back").performClick()
+            composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag(SettingsTestTags.BLOCKED).fetchSemanticsNodes().isNotEmpty() }
+        }
+    }
+
+    @Test
     fun tipShowsTheUpiQrCodeAndCopiesTheUpiId() {
         ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
             composeRule.onNodeWithText("Support Clean SMS").performScrollTo().performClick()

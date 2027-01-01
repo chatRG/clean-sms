@@ -103,17 +103,27 @@ fun TrashScreen(
     pendingDelete?.let { ids ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
+            icon = {
+                Icon(
+                    painterResource(R.drawable.ic_delete),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            },
             title = { Text(stringResource(R.string.trash_delete_title)) },
             text = { Text(stringResource(R.string.trash_delete_body)) },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         pendingDelete = null
                         selectedIds = emptySet()
                         onDeleteForever(ids)
                     },
                     shapes = ButtonDefaults.shapes(),
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
                     modifier = Modifier.testTag(TrashTestTags.DELETE_CONFIRM),
                 ) { Text(stringResource(R.string.trash_delete_forever)) }
             },
@@ -146,14 +156,32 @@ fun TrashScreen(
                 when {
                     items == null -> Unit // still loading
                     items.isEmpty() -> EmptyState(R.drawable.ic_delete, stringResource(R.string.trash_empty_title), stringResource(R.string.trash_empty_body, Trash.KEEP_DAYS))
-                    else -> LazyColumn(contentPadding = PaddingValues(bottom = 88.dp), modifier = Modifier.fillMaxSize().padding(horizontal = Spacing.Sm)) {
+                    else -> LazyColumn(contentPadding = PaddingValues(top = Spacing.Xs, bottom = 112.dp), modifier = Modifier.fillMaxSize().padding(horizontal = Spacing.Sm)) {
                         item(key = "note") {
-                            Text(
-                                stringResource(R.string.trash_note, Trash.KEEP_DAYS),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(Spacing.Md),
-                            )
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.Xs, vertical = Spacing.Xs),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
+                                    modifier = Modifier.padding(horizontal = Spacing.Md, vertical = Spacing.Sm),
+                                ) {
+                                    Icon(
+                                        painterResource(R.drawable.ic_info),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        stringResource(R.string.trash_note, Trash.KEEP_DAYS),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
                         }
                         items(items, key = { it.entry.id }) { item ->
                             val id = item.entry.id
@@ -209,8 +237,10 @@ private fun TrashRow(item: TrashItem, selected: Boolean, onClick: () -> Unit, on
                 .fillMaxWidth()
                 .rowClickable(onClick = onClick, onLongClick = onLongClick)
                 .semantics { this.selected = selected }
-                .padding(Spacing.Md)
+                .heightIn(min = 72.dp)
+                .padding(horizontal = Spacing.Md, vertical = Spacing.Md)
                 .testTag(TrashTestTags.entry(item.entry.id)),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             InboxAvatar(item.name, item.photoUri, item.entry.hasUnread, selected, spam = false, enabled = true, onClick = null, onLongClick = null)
             Column(Modifier.weight(1f)) {
@@ -256,12 +286,12 @@ private fun PreviewSheet(opened: OpenedTrash, onClose: () -> Unit, onRestore: ()
         val context = LocalContext.current
         val (background, foreground) = remember(name) { AvatarColorResolver.resolve(context, name) }
         Row(
-            Modifier.padding(start = Spacing.Xl, end = Spacing.Xl, bottom = Spacing.Sm),
+            Modifier.padding(start = Spacing.Xl, end = Spacing.Xl, top = Spacing.Xs, bottom = Spacing.Md),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
         ) {
             ContactAvatar(name, opened.item.photoUri, 48.dp, Color(background), Color(foreground))
-            Text(name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         MessagePreview(
             opened.messages,
@@ -273,12 +303,12 @@ private fun PreviewSheet(opened: OpenedTrash, onClose: () -> Unit, onRestore: ()
                 onClick = onDelete,
                 shapes = ButtonDefaults.shapes(),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.weight(1f).testTag(TrashTestTags.PREVIEW_DELETE),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(TrashTestTags.PREVIEW_DELETE),
             ) { Text(stringResource(R.string.trash_delete_forever)) }
             Button(
                 onClick = onRestore,
                 shapes = ButtonDefaults.shapes(),
-                modifier = Modifier.weight(1f).testTag(TrashTestTags.PREVIEW_RESTORE),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(TrashTestTags.PREVIEW_RESTORE),
             ) { Text(stringResource(R.string.trash_restore)) }
         }
     }

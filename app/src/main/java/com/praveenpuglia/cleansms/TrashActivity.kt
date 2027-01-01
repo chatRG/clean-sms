@@ -1,6 +1,8 @@
 package com.praveenpuglia.cleansms
 
 import android.app.Application
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -34,6 +36,10 @@ import kotlinx.coroutines.withContext
 
 /** Deleted messages and conversations, to restore or delete for good. */
 class TrashActivity : AppCompatActivity() {
+    companion object {
+        fun intent(context: Context): Intent = Intent(context, TrashActivity::class.java)
+    }
+
     private val trash: TrashViewModel by viewModels()
     private val snackbarHostState = SnackbarHostState()
 

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.praveenpuglia.cleansms.R
 import com.praveenpuglia.cleansms.ThreadItem
 import com.praveenpuglia.cleansms.ui.EmptyState
@@ -46,7 +48,7 @@ fun BlockedScreen(items: List<BlockedItem>?, onOpen: (ThreadItem) -> Unit, onUnb
             when {
                 items == null -> Unit // still loading
                 items.isEmpty() -> EmptyState(R.drawable.ic_block, stringResource(R.string.blocked_empty_title), stringResource(R.string.blocked_empty_body))
-                else -> LazyColumn(contentPadding = PaddingValues(vertical = Spacing.Xs), modifier = Modifier.fillMaxSize().padding(horizontal = Spacing.Sm)) {
+                else -> LazyColumn(contentPadding = PaddingValues(top = Spacing.Xs, bottom = Spacing.Xxl), modifier = Modifier.fillMaxSize().padding(horizontal = Spacing.Sm)) {
                     items(items, key = { it.thread?.threadId ?: it.address }) { item ->
                         BlockedRow(
                             item,
@@ -75,7 +77,9 @@ private fun BlockedRow(item: BlockedItem, onOpen: (ThreadItem) -> Unit, onUnbloc
                 onClickLabel = openLabel,
                 enabled = item.thread != null,
             )
-            .padding(Spacing.Md).testTag(BlockedTestTags.row(item.address)),
+            .heightIn(min = 72.dp)
+            .padding(horizontal = Spacing.Md, vertical = Spacing.Md)
+            .testTag(BlockedTestTags.row(item.address)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         InboxAvatar(
@@ -95,7 +99,7 @@ private fun BlockedRow(item: BlockedItem, onOpen: (ThreadItem) -> Unit, onUnbloc
         TextButton(
             onClick = { onUnblock(item) },
             shapes = ButtonDefaults.shapes(),
-            modifier = Modifier.padding(start = Spacing.Sm).testTag(BlockedTestTags.unblock(item.address)),
+            modifier = Modifier.padding(start = Spacing.Sm).heightIn(min = 48.dp).testTag(BlockedTestTags.unblock(item.address)),
         ) {
             Text(stringResource(R.string.sender_unblock))
         }

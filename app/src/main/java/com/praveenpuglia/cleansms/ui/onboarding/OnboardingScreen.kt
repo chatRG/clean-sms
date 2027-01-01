@@ -27,11 +27,11 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -39,12 +39,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.praveenpuglia.cleansms.R
 import com.praveenpuglia.cleansms.ui.adaptive.readableWidth
@@ -80,7 +82,7 @@ fun OnboardingScreen(
                     .weight(1f)
                     .readableWidth(max = 600.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = Spacing.Xxl),
+                    .padding(horizontal = Spacing.Page),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Spacer(Modifier.height(Spacing.Xxl))
@@ -128,13 +130,13 @@ fun OnboardingScreen(
                     style = MaterialTheme.typography.headlineMediumEmphasized,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(Spacing.Lg))
+                Spacer(Modifier.height(Spacing.Md))
                 Text(
                     text = stringResource(R.string.onboarding_description),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = Spacing.Lg),
+                    modifier = Modifier.padding(horizontal = Spacing.Sm),
                 )
                 Spacer(Modifier.height(Spacing.Xxl))
                 SetupStep(
@@ -146,11 +148,12 @@ fun OnboardingScreen(
                     if (state.isDefaultSmsApp) {
                         CompletedStepAction(OnboardingTestTags.SET_DEFAULT)
                     } else {
-                        OutlinedButton(
+                        FilledTonalButton(
                             onClick = onSetDefault,
                             shapes = ButtonDefaults.shapes(),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .testTag(OnboardingTestTags.SET_DEFAULT),
                         ) {
                             Text(stringResource(R.string.onboarding_set_default))
@@ -172,19 +175,20 @@ fun OnboardingScreen(
                             shapes = ButtonDefaults.shapes(),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .testTag(OnboardingTestTags.ALLOW_BACKGROUND),
                         ) {
                             Text(stringResource(R.string.onboarding_allow))
                         }
                     }
                 }
-                Spacer(Modifier.height(Spacing.Xxl))
+                Spacer(Modifier.height(Spacing.Xl))
                 Text(
                     text = stringResource(R.string.onboarding_privacy_note),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = Spacing.Xl),
+                    modifier = Modifier.padding(horizontal = Spacing.Lg),
                 )
                 Spacer(Modifier.height(Spacing.Xxl))
             }
@@ -196,7 +200,7 @@ fun OnboardingScreen(
                 contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(Spacing.Lg)
+                    .padding(horizontal = Spacing.Page, vertical = Spacing.Lg)
                     .heightIn(ButtonDefaults.MediumContainerHeight)
                     .testTag(OnboardingTestTags.CONTINUE),
             ) {
@@ -219,45 +223,47 @@ private fun SetupStep(
 ) {
     Card(
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = CardDefaults.outlinedCardBorder(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(Spacing.Page)) {
+        Column(Modifier.padding(Spacing.Lg)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
             ) {
                 // The step number turns into a check stamped on a cookie shape once the step is done
                 val done by animateFloatAsState(if (completed) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "stepDone")
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(StepBadgeSize)
-                        .graphicsLayer { rotationZ = done * 360f / 9 } // a ninth of a turn lands the cookie on its own outline
-                        .background(
-                            if (completed) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
-                            if (completed) MaterialShapes.Cookie9Sided.toShape() else CircleShape,
-                        ),
-                ) {
-                    if (completed) {
-                        Icon(
-                            painterResource(R.drawable.ic_check),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onTertiary,
-                            modifier = Modifier.size(18.dp).graphicsLayer {
-                                rotationZ = -done * 360f / 9
-                                scaleX = done
-                                scaleY = done
-                            },
-                        )
-                    } else {
-                        Text(
-                            text = number.toString(),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            style = MaterialTheme.typography.labelLargeEmphasized,
-                        )
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1f)) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(StepBadgeSize)
+                            .graphicsLayer { rotationZ = done * 360f / 9 } // a ninth of a turn lands the cookie on its own outline
+                            .background(
+                                if (completed) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+                                if (completed) MaterialShapes.Cookie9Sided.toShape() else CircleShape,
+                            ),
+                    ) {
+                        if (completed) {
+                            Icon(
+                                painterResource(R.drawable.ic_check),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.size(18.dp).graphicsLayer {
+                                    rotationZ = -done * 360f / 9
+                                    scaleX = done
+                                    scaleY = done
+                                },
+                            )
+                        } else {
+                            Text(
+                                text = number.toString(),
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                style = MaterialTheme.typography.labelLargeEmphasized,
+                            )
+                        }
                     }
                 }
                 Text(

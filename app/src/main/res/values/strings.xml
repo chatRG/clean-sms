@@ -94,10 +94,18 @@
          Add user-facing points to whats_new_next in the PR that makes the change; the Release workflow
          (scripts/whats_new.py) renames it to the released version and also sends the points to Play and GitHub. -->
     <array name="whats_new">
-        <item>@array/whats_new_4_7_0</item>
+        <item>@array/whats_new_4_8_0</item>
     </array>
     <string-array name="whats_new_next">
         <item>Upcoming</item>
+    </string-array>
+    <string-array name="whats_new_4_8_0">
+        <item>4.8.0</item>
+        <item>OTP notifications are now standard message notifications — no custom card, highlighted code or pill buttons — with a simple Copy 482913 action.</item>
+        <item>Suspected spam is bank-safe: normal bank and transactional messages stay unflagged, and any warning attaches to the exact message that looks like spam.</item>
+        <item>Snappier everywhere: blocking, pinning, deleting, undoing, grouping and sender-logo toggles update instantly without reloading the inbox.</item>
+        <item>Cleaner reminder cards: no Open button, circular done and restore button, and consistent roomier padding.</item>
+        <item>Borderless title bars across all screens, opaque search box, fixed keyboard gap, and a Messages title on home.</item>
     </string-array>
     <string-array name="whats_new_4_7_0">
         <item>4.7.0</item>

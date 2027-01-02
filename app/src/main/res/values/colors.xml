@@ -51,21 +51,4 @@
     <color name="md_theme_dark_outline">#8D9199</color>
 
     <!-- Grayscale palette (kept for legacy references) -->
-
-    <!-- Notification specific colors -->
-    <color name="notification_otp_text_color">#1A1C1F</color>
-    <color name="notification_otp_secondary_color">#43474E</color>
-    <color name="notification_otp_icon_tint">#2B59C3</color>
-    <color name="notification_chip_container">#C7DCFF</color>
-    <color name="notification_chip_content">#00306B</color>
-    <color name="notification_chip_delete_container">#FFDAD6</color>
-    <color name="notification_chip_delete_content">#410002</color>
-    <color name="notification_otp_box_bg">#F7F9FC</color>
-    <color name="notification_otp_box_stroke">#C2C7D0</color>
-    <color name="notification_avatar_bg">#FFFFFF</color>
-    <color name="notification_avatar_stroke">#B9C1CE</color>
-    <color name="notification_bubble_color">#2B59C3</color>
-    <color name="notification_verified_color">#2B59C3</color>
-    <color name="notification_verified_check">#FFFFFF</color>
-    <color name="notification_chevron_circle">#C7DCFF</color>
 </resources>

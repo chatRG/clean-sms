@@ -14,18 +14,14 @@ import android.graphics.Bitmap
 import android.os.Bundle
 import android.provider.Telephony
 import android.telephony.SmsMessage
-import android.text.format.DateFormat
 import android.telephony.SubscriptionManager
 import android.util.Log
-import android.view.View
-import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.TaskStackBuilder
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import java.io.IOException
-import java.util.Date
 import kotlin.math.absoluteValue
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -180,7 +176,8 @@ class SmsDeliverReceiver : BroadcastReceiver() {
             category: MessageCategory,
             otpCode: String?,
         ) {
-            val isOtp = !otpCode.isNullOrEmpty()
+            val otp = otpCode?.takeIf { it.isNotEmpty() }
+            val isOtp = otp != null
 
             // Honor the "Promotional notifications" preference. The SMS is already in
             // the provider — this only suppresses the system notification. OTP detections
@@ -199,77 +196,48 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(title)
                 .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setAutoCancel(true)
                 .addExtras(Bundle().apply { putLong(MarkReadReceiver.EXTRA_THREAD_ID, threadId) })
                 .setContentIntent(createThreadDetailPendingIntent(context, threadId, address, title, photoUri, category, lookupUri))
-            if (!isOtp) {
-                builder.setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            }
 
-            val markReadPendingIntent = PendingIntent.getBroadcast(
-                context,
-                notificationId,
-                Intent(context, MarkReadReceiver::class.java)
-                    .putExtra(MarkReadReceiver.EXTRA_THREAD_ID, threadId)
-                    .putExtra(MarkReadReceiver.EXTRA_NOTIFICATION_ID, notificationId),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-            val deletePendingIntent = messageId?.let { id ->
-                PendingIntent.getBroadcast(
-                    context,
-                    id.toInt(),
-                    Intent(context, DeleteMessageReceiver::class.java)
-                        .putExtra(DeleteMessageReceiver.EXTRA_MESSAGE_ID, id)
-                        .putExtra(MarkReadReceiver.EXTRA_NOTIFICATION_ID, notificationId),
-                    // One per message, not per sender: a tap can then never delete a newer message than the one shown
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                )
-            }
-
-            if (isOtp) {
-                // Set high priority for OTP notifications to show as heads-up
+            if (otp != null) {
+                // Same standard message layout as any other SMS, just louder and with a Copy code action.
                 builder.setPriority(NotificationCompat.PRIORITY_HIGH)
                     .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                     // Android adds its own "copy code" chip for detected codes; ours is already there
                     .setAllowSystemGeneratedContextualActions(false)
-
                 val copyPendingIntent = PendingIntent.getBroadcast(
                     context,
-                    (otpCode.hashCode() xor address.hashCode()).absoluteValue,
-                    OtpCopyReceiver.intent(context, otpCode, notificationId, threadId),
+                    (otp.hashCode() xor address.hashCode()).absoluteValue,
+                    OtpCopyReceiver.intent(context, otp, notificationId, threadId),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
-                val verified = SenderBrands.brandFor(context, address) != null
-                val brandLabel = SenderBrands.displayName(context, address) ?: title
-                val time = "\u2022 " + DateFormat.getTimeFormat(context).format(Date())
-                // No DecoratedCustomViewStyle: it wraps the layout in the system header with the
-                // app icon, app name and time. The OTP card carries its own content already.
-                val remoteViewsSmall = RemoteViews(context.packageName, R.layout.notification_otp).apply {
-                    setTextViewText(R.id.notification_otp_text, otpCode)
-                    setTextViewText(R.id.notification_sender_text, title)
-                    setTextViewText(R.id.notification_subtitle, context.getString(R.string.notification_otp_for, brandLabel))
-                    setTextViewText(R.id.notification_time_text, time)
-                    setViewVisibility(R.id.notification_verified, if (verified) View.VISIBLE else View.GONE)
-                    setOnClickPendingIntent(R.id.notification_copy_button, copyPendingIntent)
-                }
-                val remoteViewsBig = RemoteViews(context.packageName, R.layout.notification_otp_big).apply {
-                    setTextViewText(R.id.notification_otp_text, otpCode)
-                    setTextViewText(R.id.notification_sender_text, title)
-                    setTextViewText(R.id.notification_subtitle, context.getString(R.string.notification_your_otp, brandLabel))
-                    setTextViewText(R.id.notification_time_text, time)
-                    setTextViewText(R.id.notification_body_text, body)
-                    setViewVisibility(R.id.notification_verified, if (verified) View.VISIBLE else View.GONE)
-                    setOnClickPendingIntent(R.id.notification_copy_button, copyPendingIntent)
-                    setOnClickPendingIntent(R.id.notification_mark_read, markReadPendingIntent)
-                    if (deletePendingIntent != null) {
-                        setOnClickPendingIntent(R.id.notification_delete, deletePendingIntent)
-                    } else {
-                        setViewVisibility(R.id.notification_delete, View.GONE)
-                    }
-                }
-                builder.setCustomContentView(remoteViewsSmall)
-                    .setCustomBigContentView(remoteViewsBig)
+                builder.addAction(
+                    R.drawable.ic_copy,
+                    context.getString(R.string.notification_copy_otp_code, otp),
+                    copyPendingIntent,
+                )
             } else {
+                val markReadPendingIntent = PendingIntent.getBroadcast(
+                    context,
+                    notificationId,
+                    Intent(context, MarkReadReceiver::class.java)
+                        .putExtra(MarkReadReceiver.EXTRA_THREAD_ID, threadId)
+                        .putExtra(MarkReadReceiver.EXTRA_NOTIFICATION_ID, notificationId),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                val deletePendingIntent = messageId?.let { id ->
+                    PendingIntent.getBroadcast(
+                        context,
+                        id.toInt(),
+                        Intent(context, DeleteMessageReceiver::class.java)
+                            .putExtra(DeleteMessageReceiver.EXTRA_MESSAGE_ID, id)
+                            .putExtra(MarkReadReceiver.EXTRA_NOTIFICATION_ID, notificationId),
+                        // One per message, not per sender: a tap can then never delete a newer message than the one shown
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    )
+                }
                 builder.addAction(
                     R.drawable.ic_mark_read,
                     context.getString(R.string.notification_mark_read),

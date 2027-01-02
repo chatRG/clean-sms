@@ -8,4 +8,7 @@
     <string name="notification_channel_otp_description">High-priority alerts for one-time passwords</string>
     <string name="notification_channel_sms_name">Incoming messages</string>
     <string name="notification_channel_sms_description">Alerts for new text messages</string>
+
+    <!-- Notification actions -->
+    <string name="notification_copy_otp_code">Copy %1$s</string>
 </resources>

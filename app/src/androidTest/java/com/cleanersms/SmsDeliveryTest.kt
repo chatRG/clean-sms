@@ -1,5 +1,6 @@
 package com.cleanersms
 
+import android.app.Notification
 import android.app.NotificationManager
 import android.os.ParcelFileDescriptor
 import android.provider.Telephony
@@ -48,6 +49,30 @@ class SmsDeliveryTest {
         assertNotNull(posted)
         assertEquals(SmsDeliverReceiver.CHANNEL_OTP, posted!!.notification.channelId)
         assertFalse("system copy-code chip would duplicate ours", posted.notification.allowSystemGeneratedContextualActions)
+    }
+
+    @Test
+    fun otpNotificationLooksLikeANormalMessageWithOnlyACopyCodeAction() {
+        val body = "Your OTP is 482913. Do not share it."
+        SmsDeliverReceiver.deliver(context, OTP_SENDER, body)
+
+        val notification = postedFor(OTP_SENDER)!!.notification
+        assertEquals(Notification.PRIORITY_HIGH, notification.priority)
+        assertEquals(Notification.CATEGORY_MESSAGE, notification.category)
+        assertEquals(OTP_SENDER, notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
+        assertEquals(body, notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
+        assertEquals(body, notification.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString())
+        assertNull("no custom content view", notification.contentView)
+        assertNull("no custom expanded view", notification.bigContentView)
+        assertNull("no brand or contact icon", notification.getLargeIcon())
+
+        val actions = notification.actions.orEmpty()
+        assertEquals("only the Copy code action", 1, actions.size)
+        val copy = actions.single()
+        assertEquals("Copy 482913", copy.title.toString())
+        assertEquals(R.drawable.ic_copy, copy.getIcon()?.resId)
+        assertNull(actions.firstOrNull { it.title == context.getString(R.string.notification_mark_read) })
+        assertNull(actions.firstOrNull { it.title == context.getString(R.string.thread_delete) })
     }
 
     @Test
@@ -105,39 +130,35 @@ class SmsDeliveryTest {
     }
 
     @Test
-    fun markAsReadOnEveryNotificationMarksTheThreadReadAndDismissesIt() {
+    fun markAsReadOnAPersonalNotificationMarksTheThreadReadAndDismissesIt() {
         // An earlier unread message from the same sender is read too: the notification stands for the thread.
         SmsDeliverReceiver.deliver(context, PERSONAL_SENDER, "Are you coming?")
         SmsDeliverReceiver.deliver(context, PERSONAL_SENDER, "See you at 7")
-        SmsDeliverReceiver.deliver(context, OTP_SENDER, "Your OTP is 482913. Do not share it.")
 
-        listOf(PERSONAL_SENDER to listOf("Are you coming?", "See you at 7"), OTP_SENDER to listOf("Your OTP is 482913. Do not share it.")).forEach { (address, bodies) ->
-            val action = postedFor(address)!!.notification.actions.orEmpty()
-                .single { it.title == context.getString(R.string.notification_mark_read) }
-            action.actionIntent.send()
+        val action = postedFor(PERSONAL_SENDER)!!.notification.actions.orEmpty()
+            .single { it.title == context.getString(R.string.notification_mark_read) }
+        action.actionIntent.send()
 
-            val deadline = android.os.SystemClock.uptimeMillis() + 5_000
-            while (bodies.any { storedReadFlag(address, it) != 1 } && android.os.SystemClock.uptimeMillis() < deadline) {
-                android.os.SystemClock.sleep(100)
-            }
-            bodies.forEach { assertEquals("$address: $it", 1, storedReadFlag(address, it)) }
-            assertNull("$address notification still shown", notifications.activeNotifications.firstOrNull { it.id == address.hashCode() })
+        val bodies = listOf("Are you coming?", "See you at 7")
+        val deadline = android.os.SystemClock.uptimeMillis() + 5_000
+        while (bodies.any { storedReadFlag(PERSONAL_SENDER, it) != 1 } && android.os.SystemClock.uptimeMillis() < deadline) {
+            android.os.SystemClock.sleep(100)
         }
+        bodies.forEach { assertEquals("$PERSONAL_SENDER: $it", 1, storedReadFlag(PERSONAL_SENDER, it)) }
+        assertNull("$PERSONAL_SENDER notification still shown", notifications.activeNotifications.firstOrNull { it.id == PERSONAL_SENDER.hashCode() })
     }
 
     @Test
-    fun deleteOnEveryNotificationMovesOnlyTheMessageItShowsToTrash() {
-        val otp = "Your OTP is 482913. Do not share it."
+    fun deleteOnANonOtpNotificationMovesOnlyTheMessageItShowsToTrash() {
         val promo = "Flat 50% off this weekend only"
         SmsDeliverReceiver.deliver(context, PERSONAL_SENDER, "Are you coming?")
         val olderDelete = deleteAction(PERSONAL_SENDER)
         SmsDeliverReceiver.deliver(context, PERSONAL_SENDER, "See you at 7")
-        SmsDeliverReceiver.deliver(context, OTP_SENDER, otp)
         SmsDeliverReceiver.deliver(context, PROMO_SENDER, promo)
         assertNotEquals("each message needs its own action", olderDelete, deleteAction(PERSONAL_SENDER))
 
         try {
-            listOf(PERSONAL_SENDER to "See you at 7", OTP_SENDER to otp, PROMO_SENDER to promo).forEach { (address, body) ->
+            listOf(PERSONAL_SENDER to "See you at 7", PROMO_SENDER to promo).forEach { (address, body) ->
                 deleteAction(address).send()
 
                 assertTrue("$address notification still shown", dismissed(address))
@@ -159,17 +180,19 @@ class SmsDeliveryTest {
     fun copyingTheOtpFromItsNotificationMarksTheThreadReadAndDismissesIt() {
         val body = "Your OTP is 482913. Do not share it."
         SmsDeliverReceiver.deliver(context, OTP_SENDER, body)
-        assertNotNull(postedFor(OTP_SENDER))
-        val threadId = Telephony.Threads.getOrCreateThreadId(context, OTP_SENDER)
+        val posted = postedFor(OTP_SENDER)
+        assertNotNull(posted)
 
-        context.sendBroadcast(OtpCopyReceiver.intent(context, "482913", OTP_SENDER.hashCode(), threadId))
+        val copy = posted!!.notification.actions.orEmpty()
+            .single { it.title == context.getString(R.string.notification_copy_otp_code, "482913") }
+        copy.actionIntent.send()
 
         val deadline = android.os.SystemClock.uptimeMillis() + 5_000
         while (storedReadFlag(OTP_SENDER, body) != 1 && android.os.SystemClock.uptimeMillis() < deadline) {
             android.os.SystemClock.sleep(100)
         }
         assertEquals(1, storedReadFlag(OTP_SENDER, body))
-        assertNull("notification still shown", notifications.activeNotifications.firstOrNull { it.id == OTP_SENDER.hashCode() })
+        assertTrue("notification still shown", dismissed(OTP_SENDER))
     }
 
     @Test

@@ -136,7 +136,7 @@ class SettingsLayoutTest {
 
     @Test
     fun aboutSectionOpensPrivacyPolicyAndTermsInApp() {
-        ActivityScenario.launch<SettingsActivity>(SettingsActivity.intent(context, SettingsSection.ABOUT)).use {
+        ActivityScenario.launch(SettingsActivity::class.java).use {
             composeRule.onNodeWithTag(SettingsTestTags.TERMS).performScrollTo().assertIsDisplayed().performClick()
             composeRule.waitUntil(5_000) {
                 composeRule.onAllNodesWithTag(LegalTestTags.screen(LegalDocument.TERMS)).fetchSemanticsNodes().isNotEmpty()
@@ -156,6 +156,17 @@ class SettingsLayoutTest {
             composeRule.onNodeWithTag(LegalTestTags.screen(LegalDocument.PRIVACY)).assertIsDisplayed()
             composeRule.onNodeWithText(context.getString(R.string.legal_privacy_title)).assertIsDisplayed()
             assertTrue(composeRule.onAllNodesWithText(context.getString(R.string.legal_privacy_access_heading)).fetchSemanticsNodes().isNotEmpty())
+        }
+    }
+
+    @Test
+    fun aboutGroupShowsVersionAndWhatsNew() {
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            composeRule.onNodeWithTag(SettingsTestTags.VERSION).performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithText(context.getString(R.string.settings_version)).assertIsDisplayed()
+            composeRule.onNodeWithText(BuildConfig.VERSION_NAME).assertIsDisplayed()
+            composeRule.onNodeWithTag(SettingsTestTags.WHATS_NEW).performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithText(context.getString(R.string.whats_new)).assertIsDisplayed()
         }
     }
 

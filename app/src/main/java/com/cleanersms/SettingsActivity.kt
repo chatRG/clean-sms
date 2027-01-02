@@ -22,9 +22,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -118,7 +118,6 @@ enum class SettingsSection(@param:StringRes val title: Int, @param:DrawableRes v
     INBOX(R.string.settings_inbox, R.drawable.ic_inbox),
     NOTIFICATIONS(R.string.settings_notifications, R.drawable.ic_notifications),
     BACKUP(R.string.settings_backup, R.drawable.ic_backup_restore),
-    ABOUT(R.string.settings_about, R.drawable.ic_info),
 }
 
 /** The list of settings sections, or one of them when opened with [intent]. */
@@ -229,6 +228,8 @@ object SettingsTestTags {
     const val BACKGROUND = "settings_background"
     const val TERMS = "settings_terms"
     const val PRIVACY = "settings_privacy"
+    const val VERSION = "settings_version"
+    const val WHATS_NEW = "settings_whats_new"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -267,7 +268,6 @@ private fun SettingsScreen(
                 onBack = onBack,
                 actions = {
                     when (section) {
-                        null -> WhatsNewButton(versionName)
                         SettingsSection.BACKUP -> SettingInfo(stringResource(R.string.settings_backup), stringArrayResource(R.array.settings_backup_info).toList())
                         else -> Unit
                     }
@@ -342,13 +342,33 @@ private fun SettingsScreen(
                                 onClick = { onOpenSection(SettingsSection.BACKUP) },
                             )
                         }
+                        val context = LocalContext.current
                         SettingsLabel(stringResource(R.string.settings_group_about), topPadding = Spacing.Xl)
                         SettingsGroup {
-                            SettingsSectionMenuRow(
-                                entry = SettingsSection.ABOUT,
-                                onClick = { onOpenSection(SettingsSection.ABOUT) },
+                            SettingsVersionRow(versionName)
+                            SettingsRowDivider()
+                            WhatsNewRow(versionName)
+                            SettingsRowDivider()
+                            SettingsActivityMenuRow(
+                                icon = R.drawable.ic_visibility,
+                                title = stringResource(R.string.settings_privacy),
+                                testTag = SettingsTestTags.PRIVACY,
+                                onClick = { context.startActivity(LegalActivity.intent(context, LegalDocument.PRIVACY)) },
+                            )
+                            SettingsRowDivider()
+                            SettingsActivityMenuRow(
+                                icon = R.drawable.ic_receipt_long,
+                                title = stringResource(R.string.settings_terms),
+                                testTag = SettingsTestTags.TERMS,
+                                onClick = { context.startActivity(LegalActivity.intent(context, LegalDocument.TERMS)) },
                             )
                         }
+                        Text(
+                            stringResource(R.string.settings_trademark_notice),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = Spacing.Lg),
+                        )
                         Column(Modifier.padding(top = Spacing.Xl)) { DebugSettings.Content() }
                     }
                     SettingsSection.INBOX -> {
@@ -382,36 +402,6 @@ private fun SettingsScreen(
                         }
                     }
                     SettingsSection.BACKUP -> Column(Modifier.padding(top = Spacing.Sm)) { BackupSection() }
-                    SettingsSection.ABOUT -> {
-                        val context = LocalContext.current
-                        SettingsGroup {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Spacing.Lg, vertical = Spacing.Md),
-                            ) {
-                                Text(stringResource(R.string.settings_version), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                                Text(
-                                    text = versionName,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.labelLargeEmphasized,
-                                )
-                            }
-                        }
-                        SettingsDivider()
-                        SettingsLink(stringResource(R.string.settings_terms), SettingsTestTags.TERMS) {
-                            context.startActivity(LegalActivity.intent(context, LegalDocument.TERMS))
-                        }
-                        SettingsDivider()
-                        SettingsLink(stringResource(R.string.settings_privacy), SettingsTestTags.PRIVACY) {
-                            context.startActivity(LegalActivity.intent(context, LegalDocument.PRIVACY))
-                        }
-                        Text(
-                            stringResource(R.string.settings_trademark_notice),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(top = Spacing.Lg),
-                        )
-                    }
                 }
             }
         }
@@ -441,13 +431,15 @@ private fun SettingsRowDivider() {
     )
 }
 
-/** A row on the main settings screen: what it leads to, and optionally how that's set now. */
+/** A row on the main settings screen: an icon and title, with an optional summary, badge or trailing value. */
 @Composable
 private fun SettingsMenuRow(
     @DrawableRes icon: Int,
     title: String,
     modifier: Modifier,
     summary: String? = null,
+    badge: (@Composable BoxScope.() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -458,7 +450,13 @@ private fun SettingsMenuRow(
             .heightIn(min = if (summary != null) 64.dp else 56.dp)
             .padding(horizontal = Spacing.Lg, vertical = Spacing.Sm),
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (badge != null) {
+            BadgedBox(badge = badge) {
+                Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             if (summary != null) {
@@ -472,6 +470,7 @@ private fun SettingsMenuRow(
                 )
             }
         }
+        trailing?.invoke()
     }
 }
 
@@ -514,6 +513,23 @@ private fun SettingsActivityMenuRow(
                 onClick = onClick,
                 onClickLabel = stringResource(R.string.settings_open_section, title),
             ),
+    )
+}
+
+/** The app version, read-only: the first row of About. */
+@Composable
+private fun SettingsVersionRow(versionName: String) {
+    SettingsMenuRow(
+        icon = R.drawable.ic_info,
+        title = stringResource(R.string.settings_version),
+        modifier = Modifier.testTag(SettingsTestTags.VERSION),
+        trailing = {
+            Text(
+                text = versionName,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelLargeEmphasized,
+            )
+        },
     )
 }
 
@@ -574,25 +590,22 @@ private fun Releases(currentVersion: String) {
     }
 }
 
-/** The header's What's new: this version's changes. Opening it clears the dots that led here after an update. */
+/** About's What's new: this version's changes. Opening it clears the dots that led here after an update. */
 @Composable
-private fun WhatsNewButton(versionName: String) {
+private fun WhatsNewRow(versionName: String) {
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
-    // A labelled action instead of an ambiguous glyph: the dot only flags that something is new.
-    TextButton(
-        onClick = {
-            open = true
-            WhatsNew.markSeen(context)
-        },
-        shapes = ButtonDefaults.shapes(),
-        contentPadding = PaddingValues(horizontal = Spacing.Md, vertical = Spacing.Sm),
-        modifier = Modifier.heightIn(min = 48.dp),
-    ) {
-        BadgedBox(badge = { if (WhatsNew.unseen) NewDot() }) {
-            Text(stringResource(R.string.whats_new), style = MaterialTheme.typography.labelLarge)
-        }
-    }
+    SettingsMenuRow(
+        icon = R.drawable.ic_new_releases,
+        title = stringResource(R.string.whats_new),
+        badge = { if (WhatsNew.unseen) NewDot() },
+        modifier = Modifier
+            .testTag(SettingsTestTags.WHATS_NEW)
+            .rowClickable(onClick = {
+                open = true
+                WhatsNew.markSeen(context)
+            }),
+    )
     if (open) {
         AlertDialog(
             onDismissRequest = { open = false },
@@ -944,27 +957,3 @@ private fun SettingsSwitchRow(
         )
     }
 }
-
-@Composable
-private fun SettingsDivider() {
-    HorizontalDivider(
-        color = MaterialTheme.colorScheme.outlineVariant,
-        modifier = Modifier.padding(vertical = Spacing.Xs),
-    )
-}
-
-@Composable
-private fun SettingsLink(text: String, testTag: String, onClick: () -> Unit) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .testTag(testTag)
-            .rowClickable(onClick = onClick)
-            .padding(vertical = Spacing.Lg),
-    )
-}
-
-

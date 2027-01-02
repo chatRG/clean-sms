@@ -665,7 +665,7 @@ private fun MessageBubble(
     readOnly: Boolean = false,
 ) {
     val incoming = message.type == TelephonyMessageType.INCOMING
-    val spam = incoming && SpamDetector.isSpam(message.body)
+    val spam = remember(message.body, incoming) { incoming && SpamDetector.isSpam(message.body) }
     val colors = MaterialTheme.colorScheme
     val layoutDirection = LocalLayoutDirection.current
     val rtl = layoutDirection == LayoutDirection.Rtl

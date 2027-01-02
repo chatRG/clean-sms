@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,13 +43,23 @@ fun ContactAvatar(
 ) {
     val context = LocalContext.current
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
-    val bitmap by produceState<ImageBitmap?>(null, photoUri, sizePx) {
-        value = photoUri?.let { photo ->
-            withContext(Dispatchers.IO) {
-                runCatching { ScaledBitmaps.decode(context, photo.toUri(), sizePx)?.asImageBitmap() }.getOrNull()
-            }
+    // A hit in the bitmap cache draws on the very first frame; otherwise decode once off the main thread.
+    val cached = remember(photoUri, sizePx) {
+        photoUri?.let { photo -> runCatching { ScaledBitmaps.peek(photo.toUri(), sizePx) }.getOrNull() }
+    }
+    val decoded by produceState<ImageBitmap?>(cached?.asImageBitmap(), photoUri, sizePx) {
+        if (cached != null) {
+            value = cached.asImageBitmap()
+            return@produceState
+        }
+        value = null
+        if (photoUri != null) {
+            value = withContext(Dispatchers.IO) {
+                runCatching { ScaledBitmaps.decode(context, photoUri.toUri(), sizePx) }.getOrNull()
+            }?.asImageBitmap()
         }
     }
+    val bitmap = if (photoUri == null) null else cached?.asImageBitmap() ?: decoded
     Box(
         // Clipped before the caller's modifier so a click ripple stays circular, and again after it so content
         // the caller scales (the inbox's selection animation) stays a circle too

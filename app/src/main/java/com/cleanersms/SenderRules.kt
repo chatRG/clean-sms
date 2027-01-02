@@ -29,8 +29,16 @@ object SenderRules {
     }
 
     /** How senders are told apart now: by exact ID, or by business while those are grouped. */
-    fun matcher(context: Context): (String) -> String =
-        if (SenderGroups.enabled(context)) { address -> SenderGroups.keyFor(address) ?: keyFor(address) } else ::keyFor
+    fun matcher(context: Context): (String) -> String = matcherFor(SenderGroups.enabled(context))
+
+    /** [matcher] for a caller that already read the grouping preference off the main thread. */
+    fun matcherFor(grouped: Boolean): (String) -> String =
+        if (grouped) { address -> SenderGroups.keyFor(address) ?: keyFor(address) } else ::keyFor
+
+    /** Goes up on every [set], so the inbox can re-apply rule changes made on other screens. */
+    @Volatile
+    var version: Long = 0L
+        private set
 
     fun senders(context: Context, rule: SenderRule): Set<String> = prefs(context).getStringSet(rule.name, emptySet()).orEmpty()
 
@@ -57,6 +65,7 @@ object SenderRules {
             senders.filterTo(HashSet()) { match(it) !in removed }
         }
         prefs(context).edit { putStringSet(rule.name, changed) }
+        version++
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

@@ -55,6 +55,8 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
     var allThreads by mutableStateOf<List<ThreadItem>>(emptyList()); private set
     var otpMessages by mutableStateOf<List<OtpMessageItem>>(emptyList()); private set
     var allTabItems by mutableStateOf<List<SearchResultItem>>(emptyList()); private set
+    /** Every All-tab message before the unread filter, so toggling the chip filters in memory. */
+    private var allTabMessages: List<SearchResultItem>? = null
     var starredItems by mutableStateOf<List<SearchResultItem>>(emptyList()); private set
     /** The first load has finished, so empty lists really mean no messages. */
     var loaded by mutableStateOf(false); private set
@@ -72,6 +74,7 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
     var message: InboxMessage? by mutableStateOf(null); private set
     private var nextMessageId = 0L
     private var allMessagesForSearch: List<SearchResultItem> = emptyList()
+    private var searchCorpusVersion = 0
 
     /** Conversations with blocked senders: left out of every list here, search included. */
     @Volatile private var blockedThreadIds: Set<Long> = emptySet()
@@ -82,6 +85,21 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
     private var allTabLoad: Job? = null
     private var searchLoad: Job? = null
     private var searchDebounce: Job? = null
+    private var ruleSyncJob: Job? = null
+    private var pendingRuleSyncVersion: Long? = null
+    /** The SenderRules version the current lists already reflect. */
+    private var appliedRuleVersion: Long = SenderRules.version
+    /** Blocked sender keys as last loaded, to spot an unblock that needs a provider reload. */
+    private var loadedBlockedKeys: Set<String> = emptySet()
+
+    private data class LoadedInbox(
+        val ruleVersion: Long,
+        val threads: List<ThreadItem>,
+        val otpMessages: List<OtpMessageItem>,
+        val starredItems: List<SearchResultItem>,
+        val blockedThreadIds: Set<Long>,
+        val blockedKeys: Set<String>,
+    )
 
     /** Builds the pages once; again only when the All-tab setting changed (then lands on the default tab). */
     fun configure(allTabEnabled: Boolean, defaultTab: AppSettings.DefaultTab) {
@@ -164,7 +182,7 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun loadOtpMessages(): List<OtpMessageItem> {
+    private fun loadOtpMessages(blocked: Set<Long>): List<OtpMessageItem> {
         val uri: Uri = "content://sms".toUri()
     val projection = arrayOf("_id", "thread_id", "address", "body", "date", "type", "read", "sub_id")
         val selection = "type = ?"
@@ -183,7 +201,7 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
             val idxSubId = cursor.getColumnIndex("sub_id")
 
             while (cursor.moveToNext() && results.size < otpFetchLimit) {
-                if (idxThread >= 0 && cursor.getLong(idxThread) in blockedThreadIds) continue
+                if (idxThread >= 0 && cursor.getLong(idxThread) in blocked) continue
                 val body = if (idxBody >= 0) cursor.getString(idxBody) ?: "" else ""
                 val otpCode = extractOtpFromBody(body)
                 if (otpCode != null) {
@@ -227,6 +245,7 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
     private fun queryAllMessagesForSearch(
         threadsById: Map<Long, ThreadItem>,
         selection: String? = null,
+        blocked: Set<Long> = blockedThreadIds,
     ): List<SearchResultItem> {
         val uri = "content://sms".toUri()
         val projection = arrayOf("_id", "thread_id", "address", "body", "date", "type", "read", "sub_id")
@@ -247,7 +266,7 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
                 while (cursor.moveToNext()) {
                     val messageId = if (idxId >= 0) cursor.getLong(idxId) else continue
                     val threadId = if (idxThreadId >= 0) cursor.getLong(idxThreadId) else -1L
-                    if (threadId in blockedThreadIds) continue
+                    if (threadId in blocked) continue
                     val address = if (idxAddress >= 0) cursor.getString(idxAddress) ?: "" else ""
                     val body = if (idxBody >= 0) cursor.getString(idxBody) ?: "" else ""
                     val date = if (idxDate >= 0) cursor.getLong(idxDate) else 0L
@@ -290,20 +309,11 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
         return results
     }
 
-    private fun performSearch(query: String) {
-        if (query.isBlank()) {
-            // Show all messages in chronological order when no query
-            updateSearchResults(allMessagesForSearch.sortedByDescending { it.date })
-        } else {
-            // Perform fuzzy search
-            val results = FuzzySearch.search(allMessagesForSearch, query)
-            updateSearchResults(results)
+    /** Runs the (potentially thousands of messages) fuzzy match off the main thread. */
+    private suspend fun searchResultsFor(query: String, corpus: List<SearchResultItem>): List<SearchResultItem> =
+        withContext(Dispatchers.IO) {
+            if (query.isBlank()) corpus.sortedByDescending { it.date } else FuzzySearch.search(corpus, query)
         }
-    }
-
-    private fun updateSearchResults(results: List<SearchResultItem>) {
-        searchResults = results
-    }
 
     fun startThreadSelection(item: ThreadItem) {
         if (!selectionMode) {
@@ -412,14 +422,26 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setRuleForSelection(rule: SenderRule, on: Boolean) {
-        val addresses = selectedThreads.flatMap { it.addresses }
+        val snapshot = currentSnapshot()
+        val addresses = selectedThreads.flatMap { it.addresses }.distinct()
         exitSelectionMode() // see markSelectionAsRead
         if (addresses.isEmpty()) return
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { SenderRules.set(app, rule, addresses, on) }
+            // Persist off the main thread, then apply the same edit in memory on the tap's snapshot:
+            // the row disappears / moves at once instead of waiting for a full SMS reload.
+            val (versionAfter, mutated) = withContext(Dispatchers.IO) {
+                SenderRules.set(app, rule, addresses, on)
+                val version = SenderRules.version
+                version to InboxMutations.applyRule(snapshot, rule, on, SenderRules.matcher(app), addresses.toSet())
+            }
             if (rule == SenderRule.BLOCKED) addresses.forEach { NotificationManagerCompat.from(app).cancel(it.hashCode()) } // one per sender
             message = InboxMessage(nextMessageId++, app.getString(rule.confirmation(on)))
-            reload()
+            if (isCurrent(snapshot)) {
+                applySnapshot(mutated)
+                appliedRuleVersion = versionAfter
+            } else {
+                syncRules(fromVersion = versionAfter)
+            }
         }
     }
 
@@ -443,13 +465,16 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
 
     fun markSelectionAsUnread() {
         val conversations = allThreads.filter { it.threadId in selectedThreadIds }.map { it.threadIds }
+        val threadIds = conversations.flatten().toSet() + selectedThreadIds
         val messageIds = selectedMessageIds.toSet()
+        val snapshot = currentSnapshot()
         exitSelectionMode() // see markSelectionAsRead
+        applySnapshot(InboxMutations.markUnread(snapshot, threadIds, messageIds))
         viewModelScope.launch {
             val marked = withContext(Dispatchers.IO) { MarkedUnread.mark(app, conversations, messageIds) }
             val text = app.getString(if (marked) R.string.toast_messages_marked_unread else R.string.toast_messages_mark_unread_failed)
             message = InboxMessage(nextMessageId++, text)
-            reload()
+            if (!marked) reload() // put the rows back if the provider refused the write
         }
     }
 
@@ -463,7 +488,9 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
 
         // Leave selection now, not when the write finishes: a late exit would wipe a new selection
         // the user started in the meantime. The ids are already captured above.
+        val snapshot = currentSnapshot()
         exitSelectionMode()
+        applySnapshot(InboxMutations.markRead(snapshot, threadIds, messageIds))
         viewModelScope.launch {
             val success = withContext(Dispatchers.IO) {
                 val values = ContentValues(1).apply { put(Telephony.Sms.READ, 1) }
@@ -496,7 +523,7 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
             }
             val text = app.getString(if (success) R.string.toast_messages_marked_read else R.string.toast_messages_mark_read_failed)
             message = InboxMessage(nextMessageId++, text)
-            reload()
+            if (!success) reload() // restore the unread look if the provider refused the write
         }
     }
 
@@ -514,8 +541,11 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
             val threadId = messageToThread[id]
             threadId == null || !threadIds.contains(threadId)
         }
+        val snapshot = currentSnapshot()
 
         exitSelectionMode() // see markSelectionAsRead
+        // Rows leave the list on the tap; the snackbar/Undo and any failure correction follow the write.
+        applySnapshot(InboxMutations.delete(snapshot, threadIds, messageIds))
         viewModelScope.launch {
             val deleted = withContext(Dispatchers.IO) {
                 (Trash.moveConversations(app, conversations) + Trash.moveMessages(app, filteredMessageIds))
@@ -529,8 +559,121 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 InboxMessage(nextMessageId++, text)
             }
-            reload()
+            if (deleted.isEmpty()) reload() // nothing left the store: put the rows back
         }
+    }
+
+    /** Re-applies sender rules changed on another screen (thread menu, Blocked list) without a provider query. */
+    fun syncRulesIfChanged() {
+        val version = SenderRules.version
+        if (version == appliedRuleVersion) return
+        syncRules(fromVersion = version)
+    }
+
+    private fun syncRules(fromVersion: Long) {
+        if (!loaded || inboxLoad?.isActive == true) return
+        if (ruleSyncJob?.isActive == true) {
+            pendingRuleSyncVersion = fromVersion
+            return
+        }
+        val snapshot = currentSnapshot()
+        ruleSyncJob = viewModelScope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                val match = SenderRules.matcher(app)
+                val blockedKeys = SenderRules.senders(app, SenderRule.BLOCKED).mapTo(HashSet(), match)
+                if (InboxMutations.hasBlockedRuleRemoved(loadedBlockedKeys, blockedKeys)) {
+                    null
+                } else {
+                    InboxMutations.resyncRules(snapshot, SenderRules.lookup(app)) to blockedKeys
+                }
+            }
+            if (outcome == null) {
+                // A sender was unblocked elsewhere: its conversations have to come back from the provider.
+                pendingRuleSyncVersion = null
+                reload()
+                return@launch
+            }
+            if (!isCurrent(snapshot)) {
+                pendingRuleSyncVersion = null
+                reload()
+                return@launch
+            }
+            applySnapshot(outcome.first)
+            loadedBlockedKeys = outcome.second
+            appliedRuleVersion = fromVersion
+            val pending = pendingRuleSyncVersion
+            pendingRuleSyncVersion = null
+            if (pending != null || SenderRules.version != appliedRuleVersion) {
+                syncRules(fromVersion = SenderRules.version)
+            }
+        }
+    }
+
+    /**
+     * Settings › Show sender logos flipped while the inbox was in the background: recompute only the
+     * avatar URIs of the rows already in memory, no SMS provider query and no reclassification.
+     */
+    fun applyShowSenderLogos(enabled: Boolean) {
+        if (!loaded || inboxLoad?.isActive == true) return
+        val snapshot = currentSnapshot()
+        val currentSearch = searchResults
+        val currentSearchCorpus = allMessagesForSearch
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val logo = { address: String -> SenderBrands.logoUri(app, address) }
+                val mutated = InboxMutations.applyShowSenderLogos(snapshot, enabled, logo)
+                Triple(
+                    mutated,
+                    InboxMutations.applyShowSenderLogosToItems(currentSearch, mutated.threads, enabled, logo),
+                    InboxMutations.applyShowSenderLogosToItems(currentSearchCorpus, mutated.threads, enabled, logo),
+                )
+            }
+            if (!isCurrent(snapshot)) {
+                reload() // provider/lists changed while we mapped: reload reads the new preference itself
+                return@launch
+            }
+            applySnapshot(result.first)
+            searchResults = result.second
+            allMessagesForSearch = result.third
+            searchCorpusVersion++
+        }
+    }
+
+    /** Loads the inbox once the screen is actually ready for it (first launch, permissions granted). */
+    fun ensureLoaded() {
+        if (loaded || inboxLoad?.isActive == true) return
+        reload()
+    }
+
+    private fun currentSnapshot() = InboxMutations.Snapshot(
+        threads = allThreads,
+        otpMessages = otpMessages,
+        allTabItems = allTabItems,
+        allTabMessages = allTabMessages,
+        starredItems = starredItems,
+        blockedThreadIds = blockedThreadIds,
+    )
+
+    /** True while no list was replaced since [snapshot] was taken (all lists are immutable). */
+    private fun isCurrent(snapshot: InboxMutations.Snapshot): Boolean =
+        allThreads === snapshot.threads &&
+            otpMessages === snapshot.otpMessages &&
+            allTabItems === snapshot.allTabItems &&
+            starredItems === snapshot.starredItems
+
+    private fun applySnapshot(snapshot: InboxMutations.Snapshot) {
+        allThreads = snapshot.threads
+        otpMessages = snapshot.otpMessages
+        allTabItems = if (unreadOnly) snapshot.allTabItems.filter { it.isUnread } else snapshot.allTabItems
+        allTabMessages = snapshot.allTabMessages
+        starredItems = snapshot.starredItems
+        blockedThreadIds = snapshot.blockedThreadIds
+        if (blockedThreadIds.isNotEmpty()) {
+            searchResults = searchResults.filterNot { it.threadId in blockedThreadIds }
+            allMessagesForSearch = allMessagesForSearch.filterNot { it.threadId in blockedThreadIds }
+        }
+        pruneSelection()
+        updateSelectionUi()
     }
 
     /** Clears [message] once the activity has shown it, unless a newer one replaced it. */
@@ -571,7 +714,15 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setUnreadFilter(enabled: Boolean) {
         unreadOnly = enabled
-        updatePagerContent()
+        val all = allTabMessages
+        if (all != null && pages.any { it is InboxPage.All }) {
+            // Filter the messages already loaded instead of querying every SMS again on each chip tap.
+            allTabItems = if (enabled) all.filter { it.isUnread } else all
+            pruneSelection()
+            updateSelectionUi()
+        } else {
+            updatePagerContent()
+        }
     }
 
     /** The user dragged tabs into [newOrder]: keep the same page selected and remember the order. */
@@ -597,7 +748,10 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
         searchDebounce?.cancel()
         searchDebounce = viewModelScope.launch {
             delay(SEARCH_DEBOUNCE_MS)
-            performSearch(query)
+            val corpus = allMessagesForSearch
+            val corpusVersion = searchCorpusVersion
+            val results = searchResultsFor(query, corpus)
+            if (searchQuery == query && searchCorpusVersion == corpusVersion) searchResults = results
         }
     }
 
@@ -614,40 +768,53 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun loadAllItemsForAllTab() {
-        val unreadOnly = unreadOnly
         val threadsById = byConversation(allThreads)
         allTabLoad?.cancel()
         allTabLoad = viewModelScope.launch {
-            allTabItems = withContext(Dispatchers.IO) {
-                queryAllMessagesForSearch(threadsById)
-                    .let { if (unreadOnly) it.filter { item -> item.isUnread } else it }
-                    .sortedByDescending { it.date }
+            val all = withContext(Dispatchers.IO) {
+                queryAllMessagesForSearch(threadsById).sortedByDescending { it.date }
             }
+            allTabMessages = all
+            allTabItems = if (unreadOnly) all.filter { item -> item.isUnread } else all
             pruneSelection()
         }
     }
 
     /** Newest first; ids are numbers from our own storage, so they go straight into the selection. */
-    private fun loadStarred(threads: List<ThreadItem>): List<SearchResultItem> {
+    private fun loadStarred(threads: List<ThreadItem>, blocked: Set<Long>): List<SearchResultItem> {
         StarredMessages.prune(app)
         val ids = StarredMessages.ids(app)
         if (ids.isEmpty()) return emptyList()
-        return queryAllMessagesForSearch(byConversation(threads), "_id IN (${ids.joinToString(",")})")
+        return queryAllMessagesForSearch(byConversation(threads), "_id IN (${ids.joinToString(",")})", blocked)
     }
 
     private fun loadAllMessagesForSearch() {
         val threadsById = byConversation(allThreads)
         searchLoad?.cancel()
         searchLoad = viewModelScope.launch {
-            val messages = withContext(Dispatchers.IO) { queryAllMessagesForSearch(threadsById) }
+            val (messages, ordered) = withContext(Dispatchers.IO) {
+                val loaded = queryAllMessagesForSearch(threadsById)
+                loaded to loaded.sortedByDescending { it.date }
+            }
             allMessagesForSearch = messages
-            performSearch(searchQuery)
+            searchCorpusVersion++
+            // While search is open one provider scan feeds both the search corpus and the All tab.
+            if (pages.any { it is InboxPage.All }) {
+                allTabMessages = ordered
+                allTabItems = if (unreadOnly) ordered.filter { it.isUnread } else ordered
+                pruneSelection()
+            }
+            val query = searchQuery
+            val corpusVersion = searchCorpusVersion
+            val results = searchResultsFor(query, messages)
+            if (searchQuery == query && searchCorpusVersion == corpusVersion) searchResults = results
         }
     }
 
     /**
      * Loads are coalesced: never two at once, and a request arriving mid-load triggers exactly
-     * one more pass afterwards, so the newest provider state always wins.
+     * one more pass afterwards, so the newest provider state always wins. A rule changed by another
+     * screen mid-load also triggers one more pass, so the result never overwrites that change.
      */
     fun reload() {
         reloadCount++
@@ -658,10 +825,11 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
         inboxLoad = viewModelScope.launch {
             do {
                 inboxReloadPending = false
-                val (threads, otp, starred) = withContext(Dispatchers.IO) {
+                val fetched = withContext(Dispatchers.IO) {
+                    val ruleVersion = SenderRules.version
                     Trash.purge(app)
                     val (blocked, visible) = loadSmsThreads().partition { SenderRule.BLOCKED in it.rules }
-                    blockedThreadIds = blocked.mapTo(HashSet()) { it.threadId }
+                    val blockedIds = blocked.mapTo(HashSet()) { it.threadId }
                     // Stable, so pinned conversations keep newest first among themselves
                     val rows = if (SenderGroups.enabled(app)) groupBySender(visible) else visible
                     val enrichedThreads = rows.sortedByDescending { SenderRule.PINNED in it.rules }.map { t ->
@@ -670,16 +838,33 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
                         hit?.let { t.copy(contactName = it.name, contactPhotoUri = it.photoUri, contactLookupUri = it.lookupUri) }
                             ?: t.copy(contactPhotoUri = SenderBrands.logoUri(app, t.nameOrAddress))
                     }
-                    val enrichedOtp = loadOtpMessages().map { item ->
+                    val enrichedOtp = loadOtpMessages(blockedIds).map { item ->
                         val hit = ContactDirectory.resolve(app, item.address)?.takeIf(ContactInfo::hasAny)
                         hit?.let { item.copy(contactName = it.name, contactPhotoUri = it.photoUri, contactLookupUri = it.lookupUri) }
                             ?: item.copy(contactPhotoUri = SenderBrands.logoUri(app, item.address))
                     }
-                    Triple(enrichedThreads, enrichedOtp, loadStarred(enrichedThreads))
+                    val match = SenderRules.matcher(app)
+                    val blockedKeys = SenderRules.senders(app, SenderRule.BLOCKED).mapTo(HashSet(), match)
+                    LoadedInbox(
+                        ruleVersion = ruleVersion,
+                        threads = enrichedThreads,
+                        otpMessages = enrichedOtp,
+                        starredItems = loadStarred(enrichedThreads, blockedIds),
+                        blockedThreadIds = blockedIds,
+                        blockedKeys = blockedKeys,
+                    )
                 }
-                allThreads = threads
-                otpMessages = otp
-                starredItems = starred
+                if (SenderRules.version != fetched.ruleVersion) {
+                    // A pin/mute/block landed while we were reading: load once more against the new rules.
+                    inboxReloadPending = true
+                    continue
+                }
+                allThreads = fetched.threads
+                otpMessages = fetched.otpMessages
+                starredItems = fetched.starredItems
+                blockedThreadIds = fetched.blockedThreadIds
+                loadedBlockedKeys = fetched.blockedKeys
+                appliedRuleVersion = fetched.ruleVersion
                 loaded = true
                 updatePagerContent()
             } while (inboxReloadPending)
@@ -688,7 +873,8 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun updatePagerContent() {
         pruneSelection()
-        if (pages.any { it is InboxPage.All }) loadAllItemsForAllTab()
+        // With search open, loading the search corpus also refreshes the All tab, so scan once.
+        if (pages.any { it is InboxPage.All } && !searchMode) loadAllItemsForAllTab()
         // Search keeps its own snapshot; refresh it so read state and new messages show on return.
         if (searchMode) loadAllMessagesForSearch()
         updateSelectionUi()

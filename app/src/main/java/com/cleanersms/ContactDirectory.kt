@@ -24,11 +24,14 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object ContactDirectory {
     private const val TAG = "ContactDirectory"
+    private const val MISS_CACHE_LIMIT = 4096
     private val phoneUtil = PhoneNumberUtil.getInstance()
     private val defaultRegion by lazy { Locale.getDefault().country.ifEmpty { "US" } }
 
     // Keyed by E.164 or digits-only for phone numbers; raw key for alphanumeric senders.
     private val cache = ConcurrentHashMap<String, ContactInfo>()
+    /** Addresses already looked up and found to have no contact; dropped with the index. */
+    private val misses: MutableSet<String> = ConcurrentHashMap.newKeySet()
     @Volatile private var index: Map<String, ContactInfo>? = null
     @Volatile private var observing = false
 
@@ -38,6 +41,7 @@ object ContactDirectory {
     /** Inbox enrichment: only mobile-like numbers, cache then bulk index (built on first use). */
     fun resolve(context: Context, rawAddress: String): ContactInfo? {
         if (!hasPermission(context) || !isMobileNumberCandidate(rawAddress)) return null
+        if (rawAddress in misses) return null
         val idx = ensureIndex(context)
         for (key in candidateKeys(rawAddress)) {
             cache[key]?.let { return it }
@@ -46,6 +50,7 @@ object ContactDirectory {
                 return hit
             }
         }
+        if (misses.size < MISS_CACHE_LIMIT) misses.add(rawAddress)
         return null
     }
 
@@ -146,6 +151,8 @@ object ContactDirectory {
     fun invalidate() {
         index = null
         cache.clear()
+        misses.clear()
+        ScaledBitmaps.clear()
     }
 
     private fun buildIndex(context: Context): Map<String, ContactInfo> {

@@ -106,6 +106,7 @@ class TrashViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun restore(ids: Set<Long>) {
         opened = null
+        items = items?.filterNot { it.entry.id in ids }
         viewModelScope.launch {
             val restored = withContext(Dispatchers.IO) { Trash.restore(app, ids) }
             message = if (restored > 0) R.string.trash_restored else R.string.trash_restore_failed
@@ -115,6 +116,7 @@ class TrashViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun deleteForever(ids: Set<Long>) {
         opened = null
+        items = items?.filterNot { it.entry.id in ids }
         viewModelScope.launch {
             withContext(Dispatchers.IO) { Trash.deleteForever(app, ids) }
             reload()

@@ -1012,6 +1012,7 @@ private fun ThreadList(
     state: LazyListState,
 ) {
     FollowNewItemsAtTop(state, items.firstOrNull()?.threadId)
+    val formatDate = rememberInboxDateFormatter()
     LazyColumn(state = state, contentPadding = PaddingValues(top = Spacing.Xs, bottom = InboxListBottomPadding), modifier = Modifier.fillMaxSize().padding(horizontal = Spacing.Sm)) {
         itemsIndexed(items, key = { _, item -> item.threadId }) { index, item ->
             Column(
@@ -1021,7 +1022,7 @@ private fun ThreadList(
                     fadeOutSpec = quickEffectsSpec(),
                 )
             ) {
-                ThreadRow(item, selectionMode, item.threadId in selectedIds, onClick, onAvatarClick, onLongClick)
+                ThreadRow(item, selectionMode, item.threadId in selectedIds, formatDate, onClick, onAvatarClick, onLongClick)
                 if (index != items.lastIndex) HorizontalDivider(Modifier.padding(start = 72.dp), color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
@@ -1034,6 +1035,7 @@ private fun ThreadRow(
     item: ThreadItem,
     selectionMode: Boolean,
     selected: Boolean,
+    formatDate: (Long) -> String,
     onClick: (ThreadItem) -> Unit,
     onAvatarClick: (ThreadItem) -> Unit,
     onLongClick: (ThreadItem) -> Unit,
@@ -1044,7 +1046,6 @@ private fun ThreadRow(
         item.unreadCount > 1 -> stringResource(R.string.inbox_state_unread_count, item.unreadCount)
         else -> stringResource(R.string.inbox_state_unread)
     }
-    val formatDate = rememberInboxDateFormatter()
     SelectableRowSurface(selected) {
         Row(
             modifier = Modifier.fillMaxWidth()

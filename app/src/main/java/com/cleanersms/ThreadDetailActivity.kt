@@ -226,17 +226,20 @@ class ThreadDetailActivity : AppCompatActivity() {
             return
         }
 
-        val info = ContactDirectory.enrich(this, address)
-        info?.name?.takeIf(String::isNotBlank)?.let { contactName = it }
-        info?.photoUri?.takeIf(String::isNotBlank)?.let { contactPhotoUri = it }
+        // PhoneLookup may hit the contacts provider: keep it off the main thread so the tap answers at once.
+        lifecycleScope.launch {
+            val info = withContext(Dispatchers.IO) { ContactDirectory.enrich(this@ThreadDetailActivity, address) }
+            info?.name?.takeIf(String::isNotBlank)?.let { contactName = it }
+            info?.photoUri?.takeIf(String::isNotBlank)?.let { contactPhotoUri = it }
 
-        val resolvedUri = info?.lookupUri?.let { it.toUri() }
-        if (resolvedUri != null) {
-            contactLookupUri = resolvedUri.toString()
-            launchContactIntent(resolvedUri)
-        } else if (messageCategory == MessageCategory.PERSONAL) {
-            // Business senders (banks, services, promotions) aren't people to save, same as the inbox avatar
-            openAddContactIntent(address)
+            val resolvedUri = info?.lookupUri?.let { it.toUri() }
+            if (resolvedUri != null) {
+                contactLookupUri = resolvedUri.toString()
+                launchContactIntent(resolvedUri)
+            } else if (messageCategory == MessageCategory.PERSONAL) {
+                // Business senders (banks, services, promotions) aren't people to save, same as the inbox avatar
+                openAddContactIntent(address)
+            }
         }
     }
 
@@ -321,17 +324,24 @@ class ThreadDetailActivity : AppCompatActivity() {
 
     /** Needs the default SMS role; without it the provider deletes nothing and we say so. */
     private fun deleteMessages(toDelete: List<Message>) {
+        val ids = toDelete.mapTo(HashSet()) { it.id }
+        val before = messages
+        val allMessages = toDelete.size == before.size
+        // Take the bubbles off the screen now; the trash copy and provider delete run off the main thread.
+        messages = before.filterNot { it.id in ids }
         lifecycleScope.launch {
             val deleted = withContext(Dispatchers.IO) {
                 // All of them is the conversation: one entry in the trash, restored in one go
-                if (toDelete.size > 1 && toDelete.size == messages.size) Trash.moveConversations(this@ThreadDetailActivity, listOf(threadIds))
+                if (toDelete.size > 1 && allMessages) Trash.moveConversations(this@ThreadDetailActivity, listOf(threadIds))
                 else Trash.moveMessages(this@ThreadDetailActivity, toDelete.map { it.id })
             }
             showMessage(getString(if (deleted.isNotEmpty()) R.string.toast_messages_deleted else R.string.toast_messages_delete_failed))
-            if (deleted.isNotEmpty()) {
-                starredIds = starredIds - deleted
-                loadMessages() // closes the screen if that was the last message
+            if (deleted.isEmpty()) {
+                messages = before // nothing was deleted: put the bubbles back
+                return@launch
             }
+            starredIds = starredIds - deleted
+            if (allMessages && deleted.size == before.size) finish() else loadMessages()
         }
     }
 
@@ -368,11 +378,16 @@ class ThreadDetailActivity : AppCompatActivity() {
     private fun loadMessages() {
         loadJob?.cancel() // newest load wins
         loadJob = lifecycleScope.launch {
-            val (ids, loaded, warnings) = withContext(Dispatchers.IO) {
+            val loadedThread = withContext(Dispatchers.IO) {
                 val ids = SenderGroups.threadIds(this@ThreadDetailActivity, threadId, contactAddress)
-                val loaded = queryMessages(ids).also { ids.forEach { MarkReadReceiver.markThreadRead(this@ThreadDetailActivity, it) } }
-                Triple(ids, loaded, SuspectedSpam.warningsFor(this@ThreadDetailActivity, loaded))
+                val (loaded, hadUnread) = queryMessages(ids)
+                // Only write when something is unread: opening an already-read thread must not touch the provider.
+                if (hadUnread) ids.forEach { MarkReadReceiver.markThreadRead(this@ThreadDetailActivity, it) }
+                LoadedThread(ids, loaded, SuspectedSpam.warningsFor(this@ThreadDetailActivity, loaded))
             }
+            val ids = loadedThread.ids
+            val loaded = loadedThread.messages
+            val warnings = loadedThread.warnings
             threadIds = ids
             // The provider drops a thread with its last SMS. If this thread just lost its last one
             // (deleted here, or elsewhere while open), there's nothing left to show.
@@ -394,11 +409,15 @@ class ThreadDetailActivity : AppCompatActivity() {
         }
     }
 
-    private fun queryMessages(threadIds: Set<Long>): List<Message> {
+    private data class LoadedThread(val ids: Set<Long>, val messages: List<Message>, val warnings: Map<Long, SpamWarning>)
+
+    /** Reads the thread's messages oldest first, and whether any received one is still unread. */
+    private fun queryMessages(threadIds: Set<Long>): Pair<List<Message>, Boolean> {
         val messages = mutableListOf<Message>()
+        var hadUnread = false
         contentResolver.query(
             "content://sms".toUri(),
-            arrayOf("_id", "thread_id", "address", "body", "date", "type", "sub_id", "status"),
+            arrayOf("_id", "thread_id", "address", "body", "date", "type", "sub_id", "status", Telephony.Sms.READ),
             "thread_id IN (${threadIds.joinToString(",")})",
             null,
             "date ASC",
@@ -411,23 +430,26 @@ class ThreadDetailActivity : AppCompatActivity() {
             val type = cursor.getColumnIndex("type")
             val subId = cursor.getColumnIndex("sub_id")
             val status = cursor.getColumnIndex("status")
+            val read = cursor.getColumnIndex(Telephony.Sms.READ)
             while (cursor.moveToNext()) {
                 val rawSubId = if (subId >= 0) cursor.getInt(subId) else -1
                 val subscriptionId = rawSubId.takeIf { it >= 0 }
+                val typeValue = if (type >= 0) cursor.getInt(type) else 1
+                if (typeValue == Telephony.Sms.MESSAGE_TYPE_INBOX && read >= 0 && cursor.getInt(read) == 0) hadUnread = true
                 messages += Message(
                     id = if (messageId >= 0) cursor.getLong(messageId) else -1L,
                     threadId = if (thread >= 0) cursor.getLong(thread) else -1L,
                     address = if (address >= 0) cursor.getString(address).orEmpty() else "",
                     body = if (body >= 0) cursor.getString(body).orEmpty() else "",
                     date = if (date >= 0) cursor.getLong(date) else 0L,
-                    type = if (type >= 0) cursor.getInt(type) else 1,
+                    type = typeValue,
                     subscriptionId = subscriptionId,
                     simSlot = subscriptionId?.let(simSlots::slotFor),
                     status = if (status >= 0) cursor.getInt(status) else -1,
                 )
             }
         }
-        return messages
+        return messages to hadUnread
     }
 
     companion object {

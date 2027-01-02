@@ -88,17 +88,31 @@ class MainActivity : AppCompatActivity() {
     private val reminders: RemindersViewModel by viewModels()
     private val snackbarHostState = SnackbarHostState()
     private var mainTab by mutableStateOf(MainTab.MESSAGES)
+    /** True between onResume and onPause, so provider changes found while covered are applied on return. */
+    private var isForeground = false
+    /** SMS changed while this screen was covered (another screen, another app): reload once on return. */
+    private var smsDirty = false
+    private var observerReloadScheduled = false
+    private var lastShowSenderLogos = true
+    private var lastGroupSenders = false
     private val reloadFromObserver = Runnable {
-        inbox.reload()
-        when (mainTab) {
-            MainTab.REMINDERS -> reminders.reload()
-            MainTab.MESSAGES -> Unit
+        observerReloadScheduled = false
+        if (!isForeground) {
+            smsDirty = true
+            return@Runnable
         }
+        inbox.reload()
+        if (mainTab == MainTab.REMINDERS) reminders.reload()
     }
     // Reload while visible when SMS change (incoming, other apps, our own writes); debounced.
     private val smsObserver = object : ContentObserver(observerHandler) {
         override fun onChange(selfChange: Boolean) {
+            if (!isForeground) {
+                smsDirty = true
+                return
+            }
             observerHandler.removeCallbacks(reloadFromObserver)
+            observerReloadScheduled = true
             observerHandler.postDelayed(reloadFromObserver, OBSERVER_DEBOUNCE_MS)
         }
     }
@@ -130,6 +144,8 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
 
         lastAppliedAllTabEnabled = AppSettings.getAllTabEnabled(this)
+        lastShowSenderLogos = AppSettings.getShowSenderLogos(this)
+        lastGroupSenders = AppSettings.getGroupSenders(this)
         inbox.configure(lastAppliedAllTabEnabled, AppSettings.getDefaultTab(this))
 
         WhatsNew.load(this)
@@ -164,14 +180,17 @@ class MainActivity : AppCompatActivity() {
             }
         })
         setupDefaultSmsUi()
+        // Stay registered while covered by other screens (a conversation, Settings): changes they
+        // make mark the inbox dirty instead of being missed, and the observer is unregistered in onDestroy.
+        contentResolver.registerContentObserver(Telephony.Sms.CONTENT_URI, true, smsObserver)
         // OTPs older than the keep time (24 hours by default) are due for deletion; this also arms the next alarm.
         OtpCleanupReceiver.request(this)
     }
 
     override fun onResume() {
         super.onResume()
-        contentResolver.registerContentObserver(Telephony.Sms.CONTENT_URI, true, smsObserver)
-        // Re-check after potential default change
+        isForeground = true
+        // Re-check after potential default change (leaving onboarding forces a fresh read there)
         setupDefaultSmsUi()
         // If the All-tab preference changed in Settings, simplest path is to rebuild the activity.
         if (AppSettings.getAllTabEnabled(this) != lastAppliedAllTabEnabled) {
@@ -179,24 +198,54 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (hasReadPermission()) {
-            inbox.reload()
-            when (mainTab) {
-                MainTab.REMINDERS -> reminders.reload()
-                MainTab.MESSAGES -> Unit
+            val reloadNeeded = applyInboxPreferences(forceReload = smsDirty)
+            if (reloadNeeded) {
+                smsDirty = false
+                inbox.reload()
+                if (mainTab == MainTab.REMINDERS) reminders.reload()
             }
+            inbox.syncRulesIfChanged()
         }
         promoMuted = !AppSettings.getPromoNotificationsEnabled(this)
     }
 
+    /**
+     * Settings changes that the inbox shows. Turning sender logos on or off only remaps the avatars
+     * already in memory; grouping changes which messages belong to a row, so only that (or a
+     * pending provider change) needs a reload. Returns whether a reload was started.
+     */
+    private fun applyInboxPreferences(forceReload: Boolean): Boolean {
+        val logos = AppSettings.getShowSenderLogos(this)
+        val grouped = AppSettings.getGroupSenders(this)
+        val groupingChanged = grouped != lastGroupSenders
+        val logosChanged = logos != lastShowSenderLogos
+        lastShowSenderLogos = logos
+        lastGroupSenders = grouped
+        if (forceReload || groupingChanged) return true
+        if (logosChanged) inbox.applyShowSenderLogos(logos)
+        return false
+    }
+
     override fun onPause() {
+        isForeground = false
+        if (observerReloadScheduled) {
+            observerHandler.removeCallbacks(reloadFromObserver)
+            observerReloadScheduled = false
+            smsDirty = true // a change whose debounce hadn't fired yet still gets picked up on return
+        }
+        super.onPause()
+    }
+
+    override fun onDestroy() {
         observerHandler.removeCallbacks(reloadFromObserver)
         contentResolver.unregisterContentObserver(smsObserver)
-        super.onPause()
+        super.onDestroy()
     }
 
     private fun setupDefaultSmsUi() {
         val isDefault = DefaultSmsHelper.isDefaultSmsApp(this)
         val isBatteryOptimizationIgnored = BackgroundAccess.isAllowed(this)
+        val wasOnboarding = showOnboarding
         onboardingUiState = OnboardingUiState(isDefault, isBatteryOptimizationIgnored)
         
         // Auto Backup restores the flag after a reinstall, but not the SMS role. Without the role setup starts over,
@@ -213,7 +262,8 @@ class MainActivity : AppCompatActivity() {
         } else {
             showOnboarding = false
             if (hasReadPermission()) {
-                showThreadsUi()
+                // Coming out of onboarding needs a fresh read; otherwise only load once (onResume reloads on change).
+                showThreadsUi(forceReload = wasOnboarding && !inbox.loaded)
             } else {
                 showInstructionsUi()
                 ActivityCompat.requestPermissions(this, requestedPermissions, PERMISSION_REQUEST_CODE)
@@ -244,7 +294,7 @@ class MainActivity : AppCompatActivity() {
         showOnboarding = false
 
         if (hasReadPermission()) {
-            showThreadsUi()
+            showThreadsUi(forceReload = true)
         } else {
             showInstructionsUi()
             ActivityCompat.requestPermissions(this, requestedPermissions, PERMISSION_REQUEST_CODE)
@@ -510,9 +560,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showThreadsUi() {
+    private fun showThreadsUi(forceReload: Boolean = false) {
         permissionRequired = false
-        inbox.reload()
+        if (forceReload) inbox.reload() else inbox.ensureLoaded()
     }
 
 
@@ -679,7 +729,7 @@ class MainActivity : AppCompatActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == PERMISSION_REQUEST_CODE) {
             if (hasReadPermission()) {
-                showThreadsUi()
+                showThreadsUi(forceReload = true)
                 maybeRequestBackgroundAccess()
             } else {
                 showInstructionsUi()

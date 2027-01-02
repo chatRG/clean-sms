@@ -132,9 +132,12 @@ class BlockedViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun unblock(item: BlockedItem) {
+        val match = SenderRules.matcher(app)
+        val key = match(item.address)
+        // Row leaves the list on the tap (a grouped sender's rows all do); no full message scan needed.
+        items = items?.filterNot { match(it.address) == key }
         SenderRules.set(app, SenderRule.BLOCKED, listOf(item.address), on = false)
         message = app.getString(R.string.toast_sender_unblocked)
-        reload()
     }
 
     fun openImport() {

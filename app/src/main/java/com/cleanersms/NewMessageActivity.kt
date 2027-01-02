@@ -32,12 +32,16 @@ import com.cleanersms.ui.newmessage.smsCounter
 import com.cleanersms.ui.theme.CleanSmsTheme
 import com.cleanersms.ui.theme.Spacing
 import com.cleanersms.ui.useSlideTransitions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 class NewMessageActivity : AppCompatActivity() {
     private val snackbarHostState = SnackbarHostState()
-    private var allContacts: List<ContactSuggestion> = emptyList()
+    private var allContacts by mutableStateOf<List<ContactSuggestion>>(emptyList())
+    private var contactsLoadJob: Job? = null
     private val selectedRecipients = mutableStateListOf<ContactSuggestion>()
     private var recipientQuery by mutableStateOf("")
     private var messageText by mutableStateOf("")
@@ -119,10 +123,13 @@ class NewMessageActivity : AppCompatActivity() {
                 ?.let { parseQueryParameter(it, "body") }
 
             if (phoneNumber.isNotEmpty()) {
-                findContactByPhoneNumber(phoneNumber)?.let { contact ->
-                    if (selectedRecipients.none { it.phoneNumber == contact.phoneNumber }) {
-                        selectedRecipients.add(contact)
-                    }
+                // Show the number at once; a saved contact's name replaces it when the lookup finishes.
+                val raw = ContactSuggestion(-1L, phoneNumber, phoneNumber, null, null, isRawNumber = true)
+                if (selectedRecipients.none { it.phoneNumber == phoneNumber }) selectedRecipients.add(raw)
+                lifecycleScope.launch {
+                    val contact = findContactByPhoneNumber(phoneNumber) ?: return@launch
+                    val index = selectedRecipients.indexOfFirst { it.phoneNumber == phoneNumber }
+                    if (index >= 0) selectedRecipients[index] = contact else selectedRecipients.add(contact)
                 }
             }
             if (restoreBody && !body.isNullOrBlank()) messageText = body
@@ -137,45 +144,47 @@ class NewMessageActivity : AppCompatActivity() {
         return null
     }
 
-    private fun findContactByPhoneNumber(phoneNumber: String): ContactSuggestion? {
+    private suspend fun findContactByPhoneNumber(phoneNumber: String): ContactSuggestion? {
+        contactsLoadJob?.join() // wait for the address book read without blocking the main thread
         val normalizedInput = normalizeNumber(phoneNumber)
         allContacts.firstOrNull { normalizeNumber(it.phoneNumber) == normalizedInput }?.let { return it }
 
-        try {
-            val projection = arrayOf(
-                ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
-                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                ContactsContract.CommonDataKinds.Phone.NUMBER,
-                ContactsContract.CommonDataKinds.Phone.PHOTO_URI,
-                ContactsContract.CommonDataKinds.Phone.LOOKUP_KEY,
-            )
-            contentResolver.query(
-                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                projection,
-                "${ContactsContract.CommonDataKinds.Phone.NUMBER} = ?",
-                arrayOf(phoneNumber),
-                null,
-            )?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val id = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.CONTACT_ID)
-                    val name = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
-                    val number = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
-                    val photo = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.PHOTO_URI)
-                    val lookup = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.LOOKUP_KEY)
-                    return ContactSuggestion(
-                        contactId = if (id >= 0) cursor.getLong(id) else -1L,
-                        name = if (name >= 0) cursor.getString(name) ?: phoneNumber else phoneNumber,
-                        phoneNumber = if (number >= 0) cursor.getString(number) ?: phoneNumber else phoneNumber,
-                        photoUri = if (photo >= 0) cursor.getString(photo) else null,
-                        lookupKey = if (lookup >= 0) cursor.getString(lookup) else null,
-                    )
+        return withContext(Dispatchers.IO) {
+            try {
+                val projection = arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ContactsContract.CommonDataKinds.Phone.NUMBER,
+                    ContactsContract.CommonDataKinds.Phone.PHOTO_URI,
+                    ContactsContract.CommonDataKinds.Phone.LOOKUP_KEY,
+                )
+                contentResolver.query(
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                    projection,
+                    "${ContactsContract.CommonDataKinds.Phone.NUMBER} = ?",
+                    arrayOf(phoneNumber),
+                    null,
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val id = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.CONTACT_ID)
+                        val name = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+                        val number = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                        val photo = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.PHOTO_URI)
+                        val lookup = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.LOOKUP_KEY)
+                        return@withContext ContactSuggestion(
+                            contactId = if (id >= 0) cursor.getLong(id) else -1L,
+                            name = if (name >= 0) cursor.getString(name) ?: phoneNumber else phoneNumber,
+                            phoneNumber = if (number >= 0) cursor.getString(number) ?: phoneNumber else phoneNumber,
+                            photoUri = if (photo >= 0) cursor.getString(photo) else null,
+                            lookupKey = if (lookup >= 0) cursor.getString(lookup) else null,
+                        )
+                    }
                 }
+            } catch (_: SecurityException) {
+                // A raw number is still usable when contacts permission is unavailable.
             }
-        } catch (_: SecurityException) {
-            // A raw number is still usable when contacts permission is unavailable.
+            null
         }
-
-        return ContactSuggestion(-1L, phoneNumber, phoneNumber, null, null, isRawNumber = true)
     }
 
     private fun setupSimSelector() {
@@ -184,6 +193,14 @@ class NewMessageActivity : AppCompatActivity() {
     }
 
     private fun loadContacts() {
+        // Reading the phone's address book can take a while on a big contact list: keep it off the main
+        // thread and let the suggestion list follow the state when it lands.
+        contactsLoadJob = lifecycleScope.launch {
+            allContacts = withContext(Dispatchers.IO) { readContacts() }
+        }
+    }
+
+    private fun readContacts(): List<ContactSuggestion> {
         val contacts = mutableListOf<ContactSuggestion>()
         val seen = HashSet<String>()
 
@@ -228,7 +245,7 @@ class NewMessageActivity : AppCompatActivity() {
         } catch (_: SecurityException) {
             // Raw-number entry remains available without contacts permission.
         }
-        allContacts = contacts
+        return contacts
     }
 
     private fun filterContacts(query: String): List<ContactSuggestion> {

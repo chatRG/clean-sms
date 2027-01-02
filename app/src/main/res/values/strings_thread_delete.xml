@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sender_delete">Delete</string>
+    <string name="sender_delete_thread">Delete thread</string>
+    <string name="delete_thread_title">Delete thread?</string>
+    <string name="delete_thread_body">This conversation moves to Trash. You can restore it for 30 days.</string>
+</resources>

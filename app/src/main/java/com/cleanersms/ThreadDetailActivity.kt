@@ -158,6 +158,7 @@ class ThreadDetailActivity : AppCompatActivity() {
                         onCopy = ::copyMessages,
                         senderRules = senderRules,
                         onSenderRule = ::setSenderRule,
+                        onDeleteThread = ::deleteThread,
                     )
                     SnackbarHost(
                         hostState = snackbarHostState,
@@ -290,6 +291,22 @@ class ThreadDetailActivity : AppCompatActivity() {
     /** Oldest first, a blank line between messages. Android shows its own "copied" confirmation, so there's no toast. */
     private fun copyMessages(messages: List<Message>) {
         getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(getString(R.string.thread_copy), messages.joinToString("\n\n") { it.body }))
+    }
+
+    /** Moves this whole conversation to Trash, then closes the thread. */
+    private fun deleteThread() {
+        lifecycleScope.launch {
+            val ids = threadIds
+            if (ids.isEmpty()) {
+                finish()
+                return@launch
+            }
+            val deleted = withContext(Dispatchers.IO) {
+                Trash.moveConversations(this@ThreadDetailActivity, listOf(ids))
+            }
+            showMessage(getString(if (deleted.isNotEmpty()) R.string.toast_messages_deleted else R.string.toast_messages_delete_failed))
+            if (deleted.isNotEmpty()) finish()
+        }
     }
 
     /** Needs the default SMS role; without it the provider deletes nothing and we say so. */

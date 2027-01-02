@@ -2,6 +2,7 @@ package com.cleanersms.ui.thread
 
 import com.cleanersms.ui.SenderRuleIcons
 import com.cleanersms.ui.SenderMenu
+import com.cleanersms.ui.SenderMenuTestTags
 import com.cleanersms.SenderRule
 import android.text.style.URLSpan
 import androidx.activity.compose.BackHandler
@@ -198,6 +199,7 @@ fun ThreadDetailScreen(
     onCopy: (List<Message>) -> Unit,
     senderRules: Set<SenderRule> = emptySet(),
     onSenderRule: (SenderRule, Boolean) -> Unit = { _, _ -> },
+    onDeleteThread: () -> Unit = {},
 ) {
     // TRAI takes complaints for 7 days, from the number that got the message (see TraiReport)
     val now = remember(messages) { System.currentTimeMillis() }
@@ -235,6 +237,31 @@ fun ThreadDetailScreen(
     BackHandler(enabled = selecting) { selectedIds = emptySet() }
 
     var pendingDelete by remember { mutableStateOf<List<Message>?>(null) }
+    var confirmDeleteThread by remember { mutableStateOf(false) }
+    if (confirmDeleteThread) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteThread = false },
+            title = { Text(stringResource(R.string.delete_thread_title)) },
+            text = { Text(stringResource(R.string.delete_thread_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDeleteThread = false
+                        onDeleteThread()
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.testTag(SenderMenuTestTags.DELETE_CONFIRM),
+                ) { Text(stringResource(R.string.sender_delete)) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmDeleteThread = false },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(R.string.dialog_delete_negative)) }
+            },
+        )
+    }
     pendingDelete?.let { toDelete ->
         AlertDialog(
             modifier = Modifier.testTag(ThreadDetailTestTags.DELETE_DIALOG),
@@ -318,6 +345,7 @@ fun ThreadDetailScreen(
                     onCall = onCall,
                     senderRules = senderRules,
                     onSenderRule = onSenderRule,
+                    onDeleteThread = { confirmDeleteThread = true },
                     selectionCount = selected.size,
                     onExitSelection = { selectedIds = emptySet() },
                 )
@@ -448,6 +476,7 @@ private fun ThreadHeader(
     onCall: () -> Unit,
     senderRules: Set<SenderRule>,
     onSenderRule: (SenderRule, Boolean) -> Unit,
+    onDeleteThread: () -> Unit,
     selectionCount: Int,
     onExitSelection: () -> Unit,
 ) {
@@ -526,7 +555,12 @@ private fun ThreadHeader(
                             contentDescription = stringResource(R.string.thread_call),
                         )
                     }
-                    if (!contactAddress.isNullOrBlank()) SenderMenu(senderRules, onSenderRule)
+                    if (!contactAddress.isNullOrBlank()) SenderMenu(
+                        senderRules,
+                        onSenderRule,
+                        onDelete = onDeleteThread,
+                        deleteLabel = R.string.sender_delete_thread,
+                    )
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

@@ -53,7 +53,6 @@
     <string name="group_notice_body">A business can message you from several IDs, like VM-HDFCBK-T and JD-HDFCBK-T. They\'re now one conversation. To separate them again, go to Settings > Inbox.</string>
     <string name="group_notice_settings">Open settings</string>
     <string name="settings_group_senders_title">Group by sender</string>
-    <string name="settings_group_senders_subtitle">One conversation per business in each tab</string>
     <string-array name="settings_group_senders_info">
         <item>A business can message you from several sender IDs, like VM-HDFCBK-T and JD-HDFCBK-T. This shows them as one conversation, HDFCBK.</item>
         <item>Its transactions, service messages and promotions stay in their own tabs.</item>
@@ -62,21 +61,11 @@
     </string-array>
     <string name="settings_title">Settings</string>
     <string name="settings_background_title">Background running</string>
-    <string name="settings_background_on">Allowed — messages arrive even while the app is closed</string>
-    <string name="settings_background_off">Allow Cleaner SMS to run in the background so messages arrive on time</string>
     <string name="settings_back">Back</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_system">System</string>
     <string name="settings_inbox">Inbox</string>
-    <string name="settings_summary_logos_on">%1$s theme, logos on</string>
-    <string name="settings_summary_logos_off">%1$s theme, logos off</string>
-    <string name="settings_summary_opens_on">Opens on %1$s</string>
-    <string name="settings_summary_promos_on">Promotions notify you</string>
-    <string name="settings_summary_promos_off">Promotions are muted</string>
-    <string name="settings_summary_features">%1$d of %2$d on</string>
-    <string name="settings_summary_backup">Export or import</string>
-    <string name="settings_summary_version">Version %1$s</string>
     <string name="settings_otp_auto_delete_title">Delete OTPs automatically</string>
     <string name="settings_otp_auto_delete_subtitle">Starred OTPs are always kept</string>
     <string name="settings_otp_auto_delete_never">Never</string>
@@ -103,12 +92,9 @@
         <item quantity="other">%1$d days</item>
     </plurals>
     <string name="settings_delivery_reports_title">Delivery reports</string>
-    <string name="settings_delivery_reports_subtitle">Show when a message reaches the recipient. Some carriers charge for this.</string>
     <string name="settings_notifications">Notifications &amp; sending</string>
     <string name="settings_promo_notifications_title">Promotional notifications</string>
-    <string name="settings_promo_notifications_subtitle">Show alerts for sales and offers</string>
     <string name="settings_sender_logos_title">Show sender logos</string>
-    <string name="settings_sender_logos_subtitle">Logos of verified businesses, matched on your phone</string>
     <string name="settings_trademark_notice">All brand names, logos and trademarks shown in Cleaner SMS belong to their respective owners. They are used only to identify the sender of a message and do not imply any affiliation with or endorsement by those companies.</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version</string>

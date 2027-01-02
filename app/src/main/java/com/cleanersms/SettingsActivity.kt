@@ -148,7 +148,6 @@ private fun SettingsActivity.showSettingsContent(section: SettingsSection?) {
         var showSenderLogos by remember(resumes) { mutableStateOf(AppSettings.getShowSenderLogos(this)) }
         var deliveryReports by remember(resumes) { mutableStateOf(AppSettings.getDeliveryReportsEnabled(this)) }
         var otpAutoDeleteAfter by remember(resumes) { mutableStateOf(AppSettings.getOtpAutoDeleteAfter(this)) }
-        val backgroundAllowed = BackgroundAccess.isAllowed(this)
 
         CleanSmsTheme {
             SettingsScreen(
@@ -160,7 +159,6 @@ private fun SettingsActivity.showSettingsContent(section: SettingsSection?) {
                 showSenderLogos = showSenderLogos,
                 deliveryReports = deliveryReports,
                 otpAutoDeleteAfter = otpAutoDeleteAfter,
-                backgroundAllowed = backgroundAllowed,
                 versionName = BuildConfig.VERSION_NAME,
                 onBack = ::finish,
                 onThemeSelected = { selected ->
@@ -235,7 +233,6 @@ private fun SettingsScreen(
     showSenderLogos: Boolean,
     deliveryReports: Boolean,
     otpAutoDeleteAfter: Duration,
-    backgroundAllowed: Boolean,
     versionName: String,
     onBack: () -> Unit,
     onThemeSelected: (Int) -> Unit,
@@ -276,24 +273,12 @@ private fun SettingsScreen(
             ) {
                 when (section) {
                     null -> {
-                        val notificationsSummary = stringResource(
-                            R.string.settings_summary_pair,
-                            stringResource(
-                                if (promoNotificationsEnabled) R.string.settings_summary_promotions_on
-                                else R.string.settings_summary_promotions_off,
-                            ),
-                            stringResource(
-                                if (deliveryReports) R.string.settings_summary_delivery_reports_on
-                                else R.string.settings_summary_delivery_reports_off,
-                            ),
-                        )
                         SettingsLabel(stringResource(R.string.settings_group_app), topPadding = 0.dp)
                         ThemeSelector(themeMode, onThemeSelected)
                         Column(Modifier.padding(top = Spacing.Md)) {
                             SettingsGroup {
                                 SettingsSwitchRow(
                                     title = stringResource(R.string.settings_sender_logos_title),
-                                    subtitle = stringResource(R.string.settings_sender_logos_subtitle),
                                     checked = showSenderLogos,
                                     testTag = SettingsTestTags.SENDER_LOGOS,
                                     onCheckedChange = onShowSenderLogosChanged,
@@ -304,20 +289,17 @@ private fun SettingsScreen(
                         SettingsGroup {
                             SettingsSectionMenuRow(
                                 entry = SettingsSection.INBOX,
-                                summary = stringResource(R.string.settings_summary_opens_on, stringResource(R.string.tab_all)),
                                 onClick = { onOpenSection(SettingsSection.INBOX) },
                             )
                             SettingsRowDivider()
                             SettingsSectionMenuRow(
                                 entry = SettingsSection.NOTIFICATIONS,
-                                summary = notificationsSummary,
                                 onClick = { onOpenSection(SettingsSection.NOTIFICATIONS) },
                             )
                             SettingsRowDivider()
                             SettingsActivityMenuRow(
                                 icon = R.drawable.ic_sync_alt,
                                 title = stringResource(R.string.settings_background_title),
-                                summary = stringResource(if (backgroundAllowed) R.string.settings_background_on else R.string.settings_background_off),
                                 testTag = SettingsTestTags.BACKGROUND,
                                 onClick = onAllowBackground,
                             )
@@ -325,7 +307,6 @@ private fun SettingsScreen(
                             SettingsActivityMenuRow(
                                 icon = R.drawable.ic_delete,
                                 title = stringResource(R.string.trash_title),
-                                summary = stringResource(R.string.exp_secondary_settings_summary_trash),
                                 testTag = SettingsTestTags.TRASH,
                                 onClick = onOpenTrash,
                             )
@@ -333,7 +314,6 @@ private fun SettingsScreen(
                             SettingsActivityMenuRow(
                                 icon = R.drawable.ic_block,
                                 title = stringResource(R.string.blocked_title),
-                                summary = stringResource(R.string.exp_secondary_settings_summary_blocked),
                                 testTag = SettingsTestTags.BLOCKED,
                                 onClick = onOpenBlocked,
                             )
@@ -341,7 +321,6 @@ private fun SettingsScreen(
                             SettingsActivityMenuRow(
                                 icon = R.drawable.ic_bar_chart,
                                 title = stringResource(R.string.stats_title),
-                                summary = stringResource(R.string.stats_private_note),
                                 testTag = SettingsTestTags.STATS,
                                 onClick = onOpenStats,
                             )
@@ -350,7 +329,6 @@ private fun SettingsScreen(
                         SettingsGroup {
                             SettingsSectionMenuRow(
                                 entry = SettingsSection.BACKUP,
-                                summary = stringResource(R.string.settings_summary_backup),
                                 onClick = { onOpenSection(SettingsSection.BACKUP) },
                             )
                         }
@@ -358,7 +336,6 @@ private fun SettingsScreen(
                         SettingsGroup {
                             SettingsSectionMenuRow(
                                 entry = SettingsSection.ABOUT,
-                                summary = stringResource(R.string.settings_summary_version, versionName),
                                 onClick = { onOpenSection(SettingsSection.ABOUT) },
                             )
                         }
@@ -368,7 +345,6 @@ private fun SettingsScreen(
                         SettingsGroup {
                             SettingsSwitchRow(
                                 title = stringResource(R.string.settings_group_senders_title),
-                                subtitle = stringResource(R.string.settings_group_senders_subtitle),
                                 checked = groupSenders,
                                 testTag = SettingsTestTags.GROUP_SENDERS,
                                 onCheckedChange = onGroupSendersChanged,
@@ -382,7 +358,6 @@ private fun SettingsScreen(
                         SettingsGroup {
                             SettingsSwitchRow(
                                 title = stringResource(R.string.settings_promo_notifications_title),
-                                subtitle = stringResource(R.string.settings_promo_notifications_subtitle),
                                 checked = promoNotificationsEnabled,
                                 testTag = SettingsTestTags.PROMO_NOTIFICATIONS,
                                 onCheckedChange = onPromoNotificationsChanged,
@@ -390,7 +365,6 @@ private fun SettingsScreen(
                             SettingsRowDivider()
                             SettingsSwitchRow(
                                 title = stringResource(R.string.settings_delivery_reports_title),
-                                subtitle = stringResource(R.string.settings_delivery_reports_subtitle),
                                 checked = deliveryReports,
                                 testTag = SettingsTestTags.DELIVERY_REPORTS,
                                 onCheckedChange = onDeliveryReportsChanged,
@@ -457,25 +431,36 @@ private fun SettingsRowDivider() {
     )
 }
 
-/** A row on the main settings screen: what it leads to, and how that's set now. */
+/** A row on the main settings screen: what it leads to, and optionally how that's set now. */
 @Composable
-private fun SettingsMenuRow(@DrawableRes icon: Int, title: String, summary: String, modifier: Modifier) {
+private fun SettingsMenuRow(
+    @DrawableRes icon: Int,
+    title: String,
+    modifier: Modifier,
+    summary: String? = null,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.Md),
-        modifier = Modifier.fillMaxWidth().then(modifier).heightIn(min = 64.dp).padding(horizontal = Spacing.Lg, vertical = Spacing.Sm),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(modifier)
+            .heightIn(min = if (summary != null) 64.dp else 56.dp)
+            .padding(horizontal = Spacing.Lg, vertical = Spacing.Sm),
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(
-                summary,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = Spacing.Xxs),
-            )
+            if (summary != null) {
+                Text(
+                    summary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = Spacing.Xxs),
+                )
+            }
         }
     }
 }
@@ -483,8 +468,8 @@ private fun SettingsMenuRow(@DrawableRes icon: Int, title: String, summary: Stri
 @Composable
 private fun SettingsSectionMenuRow(
     entry: SettingsSection,
-    summary: String,
     onClick: () -> Unit,
+    summary: String? = null,
 ) {
     val title = stringResource(entry.title)
     SettingsMenuRow(
@@ -505,9 +490,9 @@ private fun SettingsSectionMenuRow(
 private fun SettingsActivityMenuRow(
     @DrawableRes icon: Int,
     title: String,
-    summary: String,
     testTag: String,
     onClick: () -> Unit,
+    summary: String? = null,
 ) {
     SettingsMenuRow(
         icon = icon,
@@ -700,18 +685,14 @@ private fun OtpAutoDeleteRow(
                 onClick = { editing = true },
                 onClickLabel = stringResource(R.string.settings_otp_auto_delete_change),
             )
-            .heightIn(min = 64.dp)
+            .heightIn(min = 56.dp)
             .padding(horizontal = Spacing.Lg, vertical = Spacing.Sm),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.settings_otp_auto_delete_title), style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = stringResource(R.string.settings_otp_auto_delete_subtitle),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = Spacing.Xxs),
-            )
-        }
+        Text(
+            stringResource(R.string.settings_otp_auto_delete_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f),
+        )
         Surface(
             shape = MaterialTheme.shapes.small,
             color = chipContainer,
@@ -902,7 +883,7 @@ private fun <T> SettingsDropdownRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
+            .heightIn(min = if (subtitle != null) 64.dp else 56.dp)
             .padding(horizontal = Spacing.Lg, vertical = Spacing.Sm),
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -958,10 +939,10 @@ private fun <T> SettingsDropdownRow(
 @Composable
 private fun SettingsSwitchRow(
     title: String,
-    subtitle: String,
     checked: Boolean,
     testTag: String,
     onCheckedChange: (Boolean) -> Unit,
+    subtitle: String? = null,
     info: List<String>? = null,
 ) {
     Row(
@@ -974,19 +955,21 @@ private fun SettingsSwitchRow(
                 role = Role.Switch,
                 onValueChange = onCheckedChange,
             )
-            .heightIn(min = 64.dp)
+            .heightIn(min = if (subtitle != null) 64.dp else 56.dp)
             .padding(horizontal = Spacing.Lg, vertical = Spacing.Sm),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = subtitle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2, // anything longer belongs behind the ?
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = Spacing.Xxs),
-            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2, // anything longer belongs behind the ?
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = Spacing.Xxs),
+                )
+            }
         }
         if (info != null) SettingInfo(title, info)
         Switch(

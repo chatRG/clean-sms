@@ -125,10 +125,15 @@ class KeyboardInsetsTest {
             }
             composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_INPUT).performClick()
             val imeTop = awaitKeyboardTop(scenario)
-            // The box floats directly above the keyboard, and the results end above it too.
-            assertAbove(imeTop, "search box", composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_BAR))
+            // The box hugs the keyboard (small 8dp gap), with no extra empty band below it;
+            // and the results end above the box too.
+            val searchBar = composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_BAR)
+            assertAbove(imeTop, "search box", searchBar)
             assertAbove(imeTop, "search field", composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_INPUT))
             assertAbove(imeTop, "search results", composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_RESULTS))
+            val barBottom = searchBar.getBoundsInRoot().bottom.value
+            val gap = imeTop - barBottom
+            assertTrue("search box bottom=$barBottom dp leaves a $gap dp gap above keyboard top=$imeTop dp", gap in 0f..16f)
         }
     }
 

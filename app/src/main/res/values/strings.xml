@@ -100,7 +100,6 @@
          (scripts/whats_new.py) renames it to the released version and also sends the points to Play and GitHub. -->
     <array name="whats_new">
         <item>@array/whats_new_4_7_0</item>
-        <item>@array/whats_new_4_6_0</item>
     </array>
     <string-array name="whats_new_next">
         <item>Upcoming</item>

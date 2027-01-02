@@ -320,6 +320,21 @@ object CategoryClassifier {
     }
 
     /**
+     * Category for an UNKNOWN sender: use the bundled smslens mapping on the newest message,
+     * falling back to the keyword score if the model is unavailable or the thread has no body.
+     */
+    fun inferCategoryForUnknownSender(context: Context, address: String, threadId: Long): MessageCategory {
+        val latest = getSampleMessages(context, threadId, 1).firstOrNull()
+        if (!latest.isNullOrBlank()) {
+            runCatching { com.cleanersms.classifier.SuspectedSpam.suggestedCategory(context, address, latest) }
+                .getOrNull()
+                ?.takeIf { it != MessageCategory.UNKNOWN }
+                ?.let { return it }
+        }
+        return inferCategoryFromContent(context, address, threadId)
+    }
+
+    /**
      * Analyze message content to infer category for unknown senders
      */
     @Suppress("UNUSED_PARAMETER") // address retained for future heuristics (e.g., contact presence, locale analysis)

@@ -116,6 +116,7 @@ import com.cleanersms.R
 import com.cleanersms.SpamDetector
 import com.cleanersms.TraiReport
 import com.cleanersms.Trash
+import com.cleanersms.classifier.SpamWarning
 import com.cleanersms.ui.ContactAvatar
 import com.cleanersms.ui.DateFormats
 import com.cleanersms.ui.SelectableRowSurface
@@ -137,6 +138,7 @@ import com.cleanersms.ui.quickEffectsSpec
 import com.cleanersms.ui.rowClickable
 import com.cleanersms.ui.snappyEffectsSpec
 import com.cleanersms.ui.snappySpatialSpec
+import com.cleanersms.ui.spam.SuspectedSpamBanner
 import com.cleanersms.ui.stampSpatialSpec
 import com.cleanersms.ui.theme.Spacing
 import com.cleanersms.ui.theme.tabular
@@ -164,6 +166,8 @@ object ThreadDetailTestTags {
     const val SELECTION_COPY = "thread_selection_copy"
     const val SELECTION_DELETE = "thread_selection_delete"
     const val HEADER = "thread_header"
+    const val SPAM_BANNER = "thread_spam_banner"
+    const val SPAM_DISMISS = "thread_spam_dismiss"
     fun messageMenu(id: Long) = "thread_message_menu_$id"
     fun starred(id: Long) = "thread_starred_$id"
     fun check(id: Long) = "thread_check_$id"
@@ -200,6 +204,8 @@ fun ThreadDetailScreen(
     senderRules: Set<SenderRule> = emptySet(),
     onSenderRule: (SenderRule, Boolean) -> Unit = { _, _ -> },
     onDeleteThread: () -> Unit = {},
+    spamWarning: SpamWarning? = null,
+    onDismissSpam: (SpamWarning) -> Unit = {},
 ) {
     // TRAI takes complaints for 7 days, from the number that got the message (see TraiReport)
     val now = remember(messages) { System.currentTimeMillis() }
@@ -349,6 +355,22 @@ fun ThreadDetailScreen(
                     selectionCount = selected.size,
                     onExitSelection = { selectedIds = emptySet() },
                 )
+                AnimatedVisibility(
+                    visible = spamWarning != null,
+                    enter = fadeIn(snappyEffectsSpec()),
+                    exit = fadeOut(quickEffectsSpec()),
+                ) {
+                    spamWarning?.let { warning ->
+                        SuspectedSpamBanner(
+                            warning = warning,
+                            onDismiss = { onDismissSpam(warning) },
+                            dismissModifier = Modifier.testTag(ThreadDetailTestTags.SPAM_DISMISS),
+                            modifier = Modifier
+                                .padding(start = Spacing.Sm, end = Spacing.Sm, bottom = Spacing.Xs)
+                                .testTag(ThreadDetailTestTags.SPAM_BANNER),
+                        )
+                    }
+                }
                 LazyColumn(
                     state = listState,
                     modifier = Modifier

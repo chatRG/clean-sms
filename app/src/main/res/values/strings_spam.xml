@@ -1,0 +1,18 @@
+<resources>
+    <string name="spam_suspected">Suspected spam</string>
+    <string name="spam_looks_fine">Looks fine</string>
+    <string name="spam_reason_suspicious_link">Contains a suspicious link</string>
+    <string name="spam_reason_kyc_link">Looks like a fake KYC link</string>
+    <string name="spam_reason_utility_link">Threatens to disconnect a service</string>
+    <string name="spam_reason_delivery">Fake delivery message</string>
+    <string name="spam_reason_refund">Fake refund message</string>
+    <string name="spam_reason_loan">Loan offer scam</string>
+    <string name="spam_reason_prize">Prize or lottery scam</string>
+    <string name="spam_reason_otp_share">Asks you to share an OTP</string>
+    <string name="spam_reason_upi_pin">Asks for a UPI PIN</string>
+    <string name="spam_reason_digital_arrest">Fake police or court threat</string>
+    <string name="spam_reason_work_from_home">Work-from-home scam</string>
+    <string name="spam_reason_spam_marker">Marked as spam by the operator</string>
+    <string name="spam_reason_model">Matches known spam patterns</string>
+    <string name="spam_reason_generic">Matches spam patterns</string>
+</resources>

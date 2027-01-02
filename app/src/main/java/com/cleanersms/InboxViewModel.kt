@@ -16,6 +16,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.cleanersms.classifier.SuspectedSpam
 import com.cleanersms.ui.inbox.InboxPage
 import com.cleanersms.ui.inbox.key
 import com.cleanersms.ui.inbox.orderPages
@@ -100,7 +101,7 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
     private fun loadSmsThreads(): List<ThreadItem> {
         val rulesOf = SenderRules.lookup(app)
         val uri: Uri = "content://sms".toUri()
-        val projection = arrayOf("thread_id", "address", "date", "body", "read", "_id")
+        val projection = arrayOf("thread_id", "address", "date", "body", "read", "_id", "type")
         val markedUnread = MarkedUnread.ids(app)
         val threadsMarkedUnread = mutableSetOf<Long>()
         val sortOrder = "date DESC"
@@ -108,6 +109,7 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
         val map = LinkedHashMap<Long, ThreadItem>()
         val unreadCounts = mutableMapOf<Long, Int>()
         val threadsWithSpam = mutableSetOf<Long>()
+        val suspectedByThread = mutableMapOf<Long, Boolean>()
 
         cursor?.use { c ->
             val idxThread = c.getColumnIndex("thread_id")
@@ -116,18 +118,26 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
             val idxBody = c.getColumnIndex("body")
             val idxRead = c.getColumnIndex("read")
             val idxId = c.getColumnIndex("_id")
+            val idxType = c.getColumnIndex("type")
 
             while (c.moveToNext()) {
                 val threadId = if (idxThread >= 0) c.getLong(idxThread) else -1L
                 val body = if (idxBody >= 0) c.getString(idxBody) ?: "" else ""
+                val address = if (idxAddress >= 0) c.getString(idxAddress) ?: "Unknown" else "Unknown"
+                val messageId = if (idxId >= 0) c.getLong(idxId) else -1L
+                val type = if (idxType >= 0) c.getInt(idxType) else Telephony.Sms.MESSAGE_TYPE_INBOX
                 
                 // Check if this message is spam
                 if (SpamDetector.isSpam(body)) {
                     threadsWithSpam.add(threadId)
                 }
+                // Rows arrive newest first, so the first received message per thread is its latest.
+                // Classify it once (cached by sender+body hash) for the subtle Suspected spam badge.
+                if (type == Telephony.Sms.MESSAGE_TYPE_INBOX && threadId !in suspectedByThread) {
+                    suspectedByThread[threadId] = SuspectedSpam.isSuspected(app, address, body)
+                }
                 
                 if (!map.containsKey(threadId)) {
-                    val address = if (idxAddress >= 0) c.getString(idxAddress) ?: "Unknown" else "Unknown"
                     val date = if (idxDate >= 0) c.getLong(idxDate) else 0L
                     
                     // Categorize the thread
@@ -144,7 +154,7 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
                 val isUnread = idxRead >= 0 && c.getInt(idxRead) == 0
-                if (isUnread && idxId >= 0 && c.getLong(idxId) in markedUnread) {
+                if (isUnread && messageId in markedUnread) {
                     threadsMarkedUnread += threadId
                 } else if (isUnread) {
                     unreadCounts[threadId] = (unreadCounts[threadId] ?: 0) + 1
@@ -155,7 +165,12 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
         return map.values.map { item ->
             val unread = unreadCounts[item.threadId] ?: 0
             val hasSpam = threadsWithSpam.contains(item.threadId)
-            item.copy(unreadCount = unread, markedUnread = item.threadId in threadsMarkedUnread, hasSpam = hasSpam)
+            item.copy(
+                unreadCount = unread,
+                markedUnread = item.threadId in threadsMarkedUnread,
+                hasSpam = hasSpam,
+                spamSuspected = suspectedByThread[item.threadId] ?: false,
+            )
         }
     }
 

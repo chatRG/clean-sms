@@ -8,7 +8,7 @@ object CategoryStorage {
     private const val PREF_NAME = "thread_categories"
     private const val KEY_PREFIX = "thread_"
     private const val KEY_VERSION = "categorization_version"
-    private const val CURRENT_VERSION = 4 // v4: TRAI header regex now 1–6 chars + mandatory suffix for classification (fix JX-BOLT-S) (§3, §6, §10)
+    private const val CURRENT_VERSION = 5 // v5: unknown-sender categories come from the bundled smslens mapping (keyword score fallback)
 
     private fun getPrefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -61,9 +61,9 @@ object CategoryStorage {
         // Try TRAI/phone detection first
         var category = CategoryClassifier.categorizeAddress(address)
 
-        // If unknown, infer from content
+        // If unknown, infer from content (smslens mapping first, keyword score fallback)
         if (category == MessageCategory.UNKNOWN) {
-            category = CategoryClassifier.inferCategoryFromContent(context, address, threadId)
+            category = CategoryClassifier.inferCategoryForUnknownSender(context, address, threadId)
             // Save the inferred category
             saveCategory(context, address, category)
         } else {

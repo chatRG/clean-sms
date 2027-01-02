@@ -103,7 +103,7 @@ class AndroidBoundaryTest {
             MessageCategory.PERSONAL,
             CategoryStorage.getCategoryOrCompute(context, "+919876543210", 2),
         )
-        assertEquals(4, categories.getInt("categorization_version", 0))
+        assertEquals(5, categories.getInt("categorization_version", 0))
     }
 
     @Test

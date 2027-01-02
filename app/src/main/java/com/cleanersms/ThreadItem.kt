@@ -13,6 +13,8 @@ data class ThreadItem(
     val unreadCount: Int = 0,
     val markedUnread: Boolean = false,
     val hasSpam: Boolean = false,
+    /** Local hybrid classifier suspects the latest received message in this conversation. */
+    val spamSuspected: Boolean = false,
     val rules: Set<SenderRule> = emptySet(),
     /** Every conversation this row stands for: its own, or all those [groupBySender] merged. */
     val threadIds: List<Long> = listOf(threadId),

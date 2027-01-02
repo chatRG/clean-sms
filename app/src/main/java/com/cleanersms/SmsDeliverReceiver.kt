@@ -63,6 +63,10 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                 // Finishing here, before notification work, keeps that fan-out prompt.
                 pending.finish()
                 notifyMessage(appContext, incoming, messageId)
+                // Warm the local spam-suggestion cache for the new message (off the main thread).
+                if (messageId != null) {
+                    com.cleanersms.classifier.SuspectedSpam.prefetch(appContext, incoming.address, incoming.body)
+                }
             } finally {
                 if (!released) pending.finish()
             }

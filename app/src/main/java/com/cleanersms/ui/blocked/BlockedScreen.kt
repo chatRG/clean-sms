@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cleanersms.R
 import com.cleanersms.ThreadItem
+import com.cleanersms.blocklist.BlockListImportUi
 import com.cleanersms.ui.EmptyState
 import com.cleanersms.ui.components.ScreenHeader
 import com.cleanersms.ui.inbox.InboxAvatar
@@ -39,15 +40,51 @@ import com.cleanersms.ui.theme.Spacing
 data class BlockedItem(val address: String, val name: String, val thread: ThreadItem?)
 
 object BlockedTestTags {
+    const val IMPORT = "blocked_import"
+    const val IMPORT_SHEET = "blocked_import_sheet"
+    const val IMPORT_FROM_PHONE = "blocked_import_from_phone"
+    const val IMPORT_PASTE = "blocked_import_paste"
+    const val IMPORT_FILE = "blocked_import_file"
+    const val IMPORT_PASTE_FIELD = "blocked_import_paste_field"
+    const val IMPORT_CONFIRM = "blocked_import_confirm"
+    const val IMPORT_PASTE_INSTEAD = "blocked_import_paste_instead"
+    const val IMPORT_SUMMARY = "blocked_import_summary"
+    const val IMPORT_ERROR = "blocked_import_error"
     fun row(address: String) = "blocked_$address"
     fun unblock(address: String) = "blocked_unblock_$address"
 }
 
 @Composable
-fun BlockedScreen(items: List<BlockedItem>?, onOpen: (ThreadItem) -> Unit, onUnblock: (BlockedItem) -> Unit, onBack: () -> Unit) {
+fun BlockedScreen(
+    items: List<BlockedItem>?,
+    onOpen: (ThreadItem) -> Unit,
+    onUnblock: (BlockedItem) -> Unit,
+    onBack: () -> Unit,
+    importState: BlockListImportUi = BlockListImportUi.Hidden,
+    onOpenImport: () -> Unit = {},
+    onCloseImport: () -> Unit = {},
+    onImportFromPhone: () -> Unit = {},
+    onChoosePaste: () -> Unit = {},
+    onPasteChange: (String) -> Unit = {},
+    onPickFile: () -> Unit = {},
+    onConfirmImport: () -> Unit = {},
+) {
     Surface(color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            ScreenHeader(title = stringResource(R.string.blocked_title), onBack = onBack)
+            ScreenHeader(
+                title = stringResource(R.string.blocked_title),
+                onBack = onBack,
+                actions = {
+                    TextButton(
+                        onClick = onOpenImport,
+                        shapes = ButtonDefaults.shapes(),
+                        contentPadding = PaddingValues(horizontal = Spacing.Md, vertical = Spacing.Sm),
+                        modifier = Modifier.heightIn(min = 48.dp).testTag(BlockedTestTags.IMPORT),
+                    ) {
+                        Text(stringResource(R.string.blocklist_import_action), style = MaterialTheme.typography.labelLarge)
+                    }
+                },
+            )
             when {
                 items == null -> Unit // still loading
                 items.isEmpty() -> EmptyState(R.drawable.ic_block, stringResource(R.string.blocked_empty_title), stringResource(R.string.blocked_empty_body))
@@ -68,6 +105,15 @@ fun BlockedScreen(items: List<BlockedItem>?, onOpen: (ThreadItem) -> Unit, onUnb
             }
         }
     }
+    BlockListImportSheet(
+        state = importState,
+        onDismiss = onCloseImport,
+        onFromPhone = onImportFromPhone,
+        onPaste = onChoosePaste,
+        onPasteChange = onPasteChange,
+        onPickFile = onPickFile,
+        onConfirm = onConfirmImport,
+    )
 }
 
 @Composable

@@ -1,0 +1,42 @@
+<resources>
+    <string name="blocklist_import_action">Import</string>
+    <string name="blocklist_import_title">Import blocked senders</string>
+    <string name="blocklist_import_body">Add senders from this phone, a pasted list or a text or CSV file. Their messages move to Blocked and are never deleted.</string>
+    <string name="blocklist_import_from_phone">From this phone</string>
+    <string name="blocklist_import_from_phone_summary">Numbers blocked in other apps on this phone</string>
+    <string name="blocklist_import_paste">Paste a list</string>
+    <string name="blocklist_import_paste_summary">Phone numbers or sender IDs, one per line or separated by commas</string>
+    <string name="blocklist_import_file">From a file</string>
+    <string name="blocklist_import_file_summary">A text or CSV file, up to 1 MB</string>
+    <string name="blocklist_import_paste_hint">+91 98765 43210\nVM-HDFCBK-S</string>
+    <string name="blocklist_import_paste_help">One per line, or separated by commas, semicolons or tabs. Phone numbers and sender IDs both work.</string>
+    <string name="blocklist_import_preview">%1$d new · %2$d already blocked · %3$d invalid</string>
+    <string name="blocklist_import_all_blocked">All of these are already blocked.</string>
+    <string name="blocklist_import_nothing_valid">Nothing here looks like a phone number or sender ID.</string>
+    <string name="blocklist_import_empty_phone">No blocked numbers found on this phone.</string>
+    <string name="blocklist_import_empty_phone_body">If you block numbers in another app, paste the list here instead.</string>
+    <string name="blocklist_import_empty_file">This file has no numbers or sender IDs.</string>
+    <string name="blocklist_import_phone_note">Cleaner SMS only reads this list; nothing on your phone is changed.</string>
+    <string name="blocklist_import_file_note">Read from the file you picked. Nothing on your phone is changed.</string>
+    <string name="blocklist_import_reading_phone">Reading blocked numbers from this phone…</string>
+    <string name="blocklist_import_reading_file">Reading the file…</string>
+    <string name="blocklist_import_failed_not_default">Cleaner SMS isn\'t your default SMS app, so Android won\'t share other apps\' blocked numbers. Set it as default, or paste your list instead.</string>
+    <string name="blocklist_import_failed_permission">This phone didn\'t share its blocked numbers with Cleaner SMS. Paste your list instead.</string>
+    <string name="blocklist_import_failed_unavailable">Blocked numbers aren\'t available on this phone. Paste your list instead.</string>
+    <string name="blocklist_import_failed_file_unreadable">Couldn\'t read that file. Try another one, or paste the list instead.</string>
+    <string name="blocklist_import_failed_file_large">That file is over 1 MB. Split it, or paste the list instead.</string>
+    <string name="blocklist_import_paste_instead">Paste a list instead</string>
+    <string name="blocklist_import_choose_another_file">Choose another file</string>
+    <string name="blocklist_import_close">Close</string>
+    <string name="blocklist_import_done_action">Done</string>
+    <string name="blocklist_import_result_already">%1$d already blocked</string>
+    <string name="blocklist_import_result_invalid">%1$d invalid</string>
+    <plurals name="blocklist_import_confirm">
+        <item quantity="one">Import %d sender</item>
+        <item quantity="other">Import %d senders</item>
+    </plurals>
+    <plurals name="blocklist_import_result_imported">
+        <item quantity="one">Imported %d sender</item>
+        <item quantity="other">Imported %d senders</item>
+    </plurals>
+</resources>

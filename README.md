@@ -22,14 +22,16 @@ A fast, private, offline SMS app for Android — Material 3 Expressive, no accou
 
 ## Features
 
-- **Clean inbox** — personal, services and OTPs tabs; spam flags; unread markers; pin, mute or block senders
+- **Clean inbox** — All, personal, services and OTPs tabs; unread markers; pin, mute or block senders
+- **On-device spam check** — suspected scam texts get a red warning with a local “Looks fine” dismiss; nothing is auto-deleted or blocked
+- **Block-list import** — bring blocked senders in from this phone, a pasted list or a text/CSV file; blocked messages stay in Blocked, never deleted
 - **Reminders** — payment, delivery and expiry dates pulled from your messages into a date strip and timeline
-- **OTP tools** — dedicated OTPs tab, rich OTP notifications with copy, auto-delete after 24 hours
+- **OTP tools** — dedicated OTPs tab, rich OTP notifications with copy, inline auto-delete presets (12 hours to 30 days)
 - **Bottom search** — the floating nav turns into a search box; fuzzy matching, sender filters, unread only
 - **Stars, Trash & stats** — starred messages, a recycle bin with restore, and private on-device stats
 - **Dual SIM** — choose SIM 1 or 2 per message, with SIM badges on every conversation
 - **Private by design** — everything stays on your phone; no internet permission, local backup and restore
-- **Material 3 Expressive** — one blue palette, light and dark themes, snappy motion
+- **Material 3 Expressive** — Allo typeface, one blue palette, glass bottom bar, light and dark themes, snappy motion
 
 ## Install
 

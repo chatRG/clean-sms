@@ -99,11 +99,21 @@
          Add user-facing points to whats_new_next in the PR that makes the change; the Release workflow
          (scripts/whats_new.py) renames it to the released version and also sends the points to Play and GitHub. -->
     <array name="whats_new">
-        <item>@array/whats_new_next</item>
+        <item>@array/whats_new_4_7_0</item>
         <item>@array/whats_new_4_6_0</item>
     </array>
     <string-array name="whats_new_next">
         <item>Upcoming</item>
+    </string-array>
+    <string-array name="whats_new_4_7_0">
+        <item>4.7.0</item>
+        <item>Suspected spam: a new offline check flags risky texts with a deep-red warning and a one-tap \"Looks fine\" dismiss. Nothing is auto-deleted or blocked.</item>
+        <item>Import blocked senders from this phone\'s blocked list, a pasted list or a text or CSV file — blocked messages stay in Blocked and are never deleted.</item>
+        <item>Reminders open at today with leaner cards and a double-check icon; Delete thread sits beside the ⋮ menu.</item>
+        <item>Cleaner Settings: inline OTP auto-delete controls (12 hours, 24 hours, 7 days or 30 days), inline About items and no redundant descriptions.</item>
+        <item>Allo typeface, glass bottom bar that hides while scrolling, icon-only nav with animated pills and a squircle compose button.</item>
+        <item>New package com.cleanersms — installs as a fresh app alongside the old one; old app data is not carried over.</item>
+        <item>Fixed a crash when opening What\'s new.</item>
     </string-array>
     <string-array name="whats_new_4_6_0">
         <item>4.6.0</item>

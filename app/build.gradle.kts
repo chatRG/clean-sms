@@ -25,8 +25,8 @@ android {
         applicationId = "com.cleanersms"
         minSdk = 33
         targetSdk = 36
-        versionCode = 40600
-        versionName = "4.6.0"
+        versionCode = 40700
+        versionName = "4.7.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

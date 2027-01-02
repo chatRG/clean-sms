@@ -366,7 +366,7 @@ fun ThreadDetailScreen(
                             onDismiss = { onDismissSpam(warning) },
                             dismissModifier = Modifier.testTag(ThreadDetailTestTags.SPAM_DISMISS),
                             modifier = Modifier
-                                .padding(start = Spacing.Sm, end = Spacing.Sm, bottom = Spacing.Xs)
+                                .padding(start = Spacing.Page, end = Spacing.Page, top = Spacing.Sm, bottom = Spacing.Sm)
                                 .testTag(ThreadDetailTestTags.SPAM_BANNER),
                         )
                     }

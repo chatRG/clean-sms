@@ -89,6 +89,7 @@ object RemindersTestTags {
     const val LIST = "reminders_list"
     fun day(date: LocalDate) = "reminders_day_$date"
     fun group(date: LocalDate) = "reminders_group_$date"
+    fun markDone(id: String) = "reminders_mark_done_$id"
 }
 
 /**
@@ -565,12 +566,22 @@ private fun ReminderCard(
                     onClick = { onToggleDone(reminder) },
                     shape = CircleShape,
                     contentPadding = PaddingValues(horizontal = Spacing.Md, vertical = 0.dp),
-                    modifier = Modifier.heightIn(min = 32.dp).weight(1f, fill = false),
+                    modifier = Modifier
+                        .heightIn(min = 32.dp)
+                        .then(if (done) Modifier.weight(1f, fill = false) else Modifier.testTag(RemindersTestTags.markDone(reminder.id))),
                 ) {
-                    Text(
-                        stringResource(if (done) R.string.reminders_restore else R.string.reminders_mark_done),
-                        style = MaterialTheme.typography.labelMediumEmphasized,
-                    )
+                    if (done) {
+                        Text(
+                            stringResource(R.string.reminders_restore),
+                            style = MaterialTheme.typography.labelMediumEmphasized,
+                        )
+                    } else {
+                        Icon(
+                            painterResource(R.drawable.ic_done_all),
+                            contentDescription = stringResource(R.string.reminders_mark_done),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
                 FilledTonalButton(
                     onClick = { onOpenReminder(reminder) },

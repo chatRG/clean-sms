@@ -5,8 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -74,7 +76,9 @@ class RemindersScreenTest {
         composeRule.onNodeWithText("Reminders").assertIsDisplayed()
         composeRule.onNodeWithText("₹14,799", substring = true).assertIsDisplayed()
         composeRule.onNodeWithTag(RemindersTestTags.day(LocalDate.now(zone))).performClick()
-        composeRule.onAllNodesWithText("Mark as done").onFirst().performClick()
+        composeRule.onNodeWithText("Mark as done").assertDoesNotExist()
+        composeRule.onAllNodesWithContentDescription("Mark as done").onFirst().assertIsDisplayed()
+        composeRule.onNodeWithTag(RemindersTestTags.markDone("pay")).assertIsDisplayed().performClick()
         composeRule.runOnIdle { assertEquals("pay", toggled?.id) }
         composeRule.onAllNodesWithText("Open").onFirst().performClick()
         composeRule.runOnIdle { assertEquals("pay", opened?.id) }
@@ -187,6 +191,8 @@ class RemindersScreenTest {
         }
         composeRule.onNodeWithText("Restore").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("Mark as done").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Mark as done").assertDoesNotExist()
+        composeRule.onNodeWithTag(RemindersTestTags.markDone("pay")).assertDoesNotExist()
         composeRule.runOnIdle { assertEquals("pay", toggled?.id) }
     }
 }

@@ -7,7 +7,6 @@
     </plurals>
     <string name="reminders_mark_done">Mark as done</string>
     <string name="reminders_restore">Restore</string>
-    <string name="reminders_open">Open</string>
     <string name="reminders_open_content_description">Open message for %1$s</string>
     <string name="reminders_day_no_items">no reminders</string>
     <string name="reminders_overdue">Overdue</string>

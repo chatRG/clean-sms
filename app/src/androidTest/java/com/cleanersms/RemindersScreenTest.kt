@@ -3,8 +3,10 @@ package com.cleanersms
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.unit.dp
 import com.cleanersms.reminders.Reminder
 import com.cleanersms.reminders.ReminderKind
 import com.cleanersms.ui.reminders.RemindersScreen
@@ -74,13 +77,18 @@ class RemindersScreenTest {
         }
 
         composeRule.onNodeWithText("Reminders").assertIsDisplayed()
-        composeRule.onNodeWithText("₹14,799", substring = true).assertIsDisplayed()
+        composeRule.onAllNodesWithText("₹14,799", substring = true).onFirst().assertIsDisplayed()
         composeRule.onNodeWithTag(RemindersTestTags.day(LocalDate.now(zone))).performClick()
         composeRule.onNodeWithText("Mark as done").assertDoesNotExist()
+        composeRule.onNodeWithText("Open").assertDoesNotExist()
         composeRule.onAllNodesWithContentDescription("Mark as done").onFirst().assertIsDisplayed()
-        composeRule.onNodeWithTag(RemindersTestTags.markDone("pay")).assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag(RemindersTestTags.markDone("pay"))
+            .assertIsDisplayed()
+            .assertWidthIsEqualTo(48.dp)
+            .assertHeightIsEqualTo(48.dp)
+            .performClick()
         composeRule.runOnIdle { assertEquals("pay", toggled?.id) }
-        composeRule.onAllNodesWithText("Open").onFirst().performClick()
+        composeRule.onNodeWithText("HDFC Bank").performClick()
         composeRule.runOnIdle { assertEquals("pay", opened?.id) }
     }
 
@@ -189,7 +197,13 @@ class RemindersScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Restore").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag(RemindersTestTags.restore("pay"))
+            .assertIsDisplayed()
+            .assertWidthIsEqualTo(48.dp)
+            .assertHeightIsEqualTo(48.dp)
+            .performClick()
+        composeRule.onNodeWithText("Restore").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Restore").assertIsDisplayed()
         composeRule.onNodeWithText("Mark as done").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Mark as done").assertDoesNotExist()
         composeRule.onNodeWithTag(RemindersTestTags.markDone("pay")).assertDoesNotExist()

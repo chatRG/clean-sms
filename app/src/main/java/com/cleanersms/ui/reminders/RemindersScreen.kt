@@ -5,6 +5,8 @@ import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -31,11 +32,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -90,6 +89,7 @@ object RemindersTestTags {
     fun day(date: LocalDate) = "reminders_day_$date"
     fun group(date: LocalDate) = "reminders_group_$date"
     fun markDone(id: String) = "reminders_mark_done_$id"
+    fun restore(id: String) = "reminders_restore_$id"
 }
 
 /**
@@ -513,88 +513,117 @@ private fun ReminderCard(
             .clip(shape)
             .rowClickable(onClick = { onOpenReminder(reminder) }, onClickLabel = openLabel),
     ) {
-        Column(Modifier.padding(horizontal = Spacing.Md, vertical = Spacing.Xs)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(tileColor),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painterResource(icon),
-                        contentDescription = null,
-                        tint = tileContent,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-                Spacer(Modifier.width(Spacing.Sm))
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            reminder.title,
-                            style = MaterialTheme.typography.titleSmallEmphasized,
-                            color = ink,
-                            textDecoration = if (done) TextDecoration.LineThrough else null,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        reminder.amountPaise?.let { amount ->
-                            Spacer(Modifier.width(Spacing.Sm))
-                            Text(
-                                formatRupees(amount),
-                                style = MaterialTheme.typography.titleSmallEmphasized.tabular(),
-                                color = ink,
-                                maxLines = 1,
-                            )
-                        }
-                    }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(Spacing.Lg),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Box(
+                Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(tileColor),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(icon),
+                    contentDescription = null,
+                    tint = tileContent,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Spacer(Modifier.width(Spacing.Md))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    reminder.title,
+                    style = MaterialTheme.typography.titleSmallEmphasized,
+                    color = ink,
+                    textDecoration = if (done) TextDecoration.LineThrough else null,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(Spacing.Xxs))
+                Text(
+                    reminder.detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = detailColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                reminder.amountPaise?.let { amount ->
+                    Spacer(Modifier.height(Spacing.Xs))
                     Text(
-                        reminder.detail,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = detailColor,
+                        formatRupees(amount),
+                        style = MaterialTheme.typography.titleSmallEmphasized.tabular(),
+                        color = ink,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = Spacing.Xs),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.Sm, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedButton(
-                    onClick = { onToggleDone(reminder) },
-                    shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = Spacing.Md, vertical = 0.dp),
-                    modifier = Modifier
-                        .heightIn(min = 32.dp)
-                        .then(if (done) Modifier.weight(1f, fill = false) else Modifier.testTag(RemindersTestTags.markDone(reminder.id))),
-                ) {
-                    if (done) {
-                        Text(
-                            stringResource(R.string.reminders_restore),
-                            style = MaterialTheme.typography.labelMediumEmphasized,
-                        )
-                    } else {
-                        Icon(
-                            painterResource(R.drawable.ic_done_all),
-                            contentDescription = stringResource(R.string.reminders_mark_done),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-                FilledTonalButton(
-                    onClick = { onOpenReminder(reminder) },
-                    shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = Spacing.Md, vertical = 0.dp),
-                    modifier = Modifier.heightIn(min = 32.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.reminders_open),
-                        style = MaterialTheme.typography.labelMediumEmphasized,
-                    )
-                }
-            }
+            Spacer(Modifier.width(Spacing.Md))
+            ReminderDoneButton(
+                id = reminder.id,
+                done = done,
+                onClick = { onToggleDone(reminder) },
+                modifier = Modifier.align(Alignment.CenterVertically),
+            )
+        }
+    }
+}
+
+/**
+ * Circular mark-done / restore action: a 44dp outlined circle (filled tonal once done) inside a
+ * 48dp touch target, so the control reads as a round icon button in both states.
+ */
+@Composable
+private fun ReminderDoneButton(
+    id: String,
+    done: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val reducedMotion = rememberReducedMotion()
+    val colorSpec = if (reducedMotion) snap<Color>() else quickEffectsSpec()
+    val containerColor by animateColorAsState(
+        targetValue = if (done) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+        animationSpec = colorSpec,
+        label = "reminderDoneContainer",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (done) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = colorSpec,
+        label = "reminderDoneContent",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (done) Color.Transparent else MaterialTheme.colorScheme.outlineVariant,
+        animationSpec = colorSpec,
+        label = "reminderDoneBorder",
+    )
+    val label = stringResource(if (done) R.string.reminders_restore else R.string.reminders_mark_done)
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(bounded = true),
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .testTag(if (done) RemindersTestTags.restore(id) else RemindersTestTags.markDone(id)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(containerColor)
+                .border(1.dp, borderColor, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(if (done) R.drawable.ic_undo else R.drawable.ic_done_all),
+                contentDescription = label,
+                tint = contentColor,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }

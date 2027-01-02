@@ -253,6 +253,7 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
                 val idxDate = cursor.getColumnIndex("date")
                 val idxRead = cursor.getColumnIndex("read")
                 val idxSubId = cursor.getColumnIndex("sub_id")
+                val idxType = cursor.getColumnIndex("type")
 
                 while (cursor.moveToNext()) {
                     val messageId = if (idxId >= 0) cursor.getLong(idxId) else continue
@@ -262,6 +263,7 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
                     val body = if (idxBody >= 0) cursor.getString(idxBody) ?: "" else ""
                     val date = if (idxDate >= 0) cursor.getLong(idxDate) else 0L
                     val read = if (idxRead >= 0) cursor.getInt(idxRead) else 1
+                    val type = if (idxType >= 0) cursor.getInt(idxType) else Telephony.Sms.MESSAGE_TYPE_INBOX
                     val subIdRaw = if (idxSubId >= 0) cursor.getInt(idxSubId) else -1
                     val subscriptionId = if (subIdRaw >= 0) subIdRaw else null
                     val simSlot = subscriptionId?.let(simSlots::slotFor)
@@ -287,7 +289,8 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
                         category = category,
                         isUnread = read == 0,
                         subscriptionId = subscriptionId,
-                        simSlot = simSlot
+                        simSlot = simSlot,
+                        spamSuspected = type == Telephony.Sms.MESSAGE_TYPE_INBOX && SuspectedSpam.isSuspected(app, address, body),
                     ))
                 }
             }

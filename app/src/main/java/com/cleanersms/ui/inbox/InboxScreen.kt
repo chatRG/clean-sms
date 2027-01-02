@@ -1289,6 +1289,9 @@ private fun MessageList(
                                     modifier = Modifier.weight(1f, fill = false),
                                 )
                                 SenderRuleIcons(rules[item.threadId].orEmpty())
+                                if (item.spamSuspected) {
+                                    SuspectedSpamBadge(Modifier.padding(start = Spacing.Xs))
+                                }
                             }
                             Text(formatDate(item.date), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = Spacing.Sm))
                             if (showSimBadge && (item.simSlot != null || item.subscriptionId != null)) {

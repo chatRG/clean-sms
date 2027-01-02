@@ -16,6 +16,7 @@ data class SearchResultItem(
     val isUnread: Boolean = false,
     val subscriptionId: Int? = null,
     val simSlot: Int? = null,
-    val relevanceScore: Double = 0.0  // For sorting by relevance
+    val relevanceScore: Double = 0.0,  // For sorting by relevance
+    val spamSuspected: Boolean = false,
 )
 

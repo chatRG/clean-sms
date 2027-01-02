@@ -429,15 +429,18 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             // Persist off the main thread, then apply the same edit in memory on the tap's snapshot:
             // the row disappears / moves at once instead of waiting for a full SMS reload.
-            val (versionAfter, mutated) = withContext(Dispatchers.IO) {
+            val (versionAfter, mutated, blockedKeys) = withContext(Dispatchers.IO) {
                 SenderRules.set(app, rule, addresses, on)
                 val version = SenderRules.version
-                version to InboxMutations.applyRule(snapshot, rule, on, SenderRules.matcher(app), addresses.toSet())
+                val match = SenderRules.matcher(app)
+                val blocked = SenderRules.senders(app, SenderRule.BLOCKED).mapTo(HashSet(), match)
+                Triple(version, InboxMutations.applyRule(snapshot, rule, on, match, addresses.toSet()), blocked)
             }
             if (rule == SenderRule.BLOCKED) addresses.forEach { NotificationManagerCompat.from(app).cancel(it.hashCode()) } // one per sender
             message = InboxMessage(nextMessageId++, app.getString(rule.confirmation(on)))
             if (isCurrent(snapshot)) {
                 applySnapshot(mutated)
+                loadedBlockedKeys = blockedKeys
                 appliedRuleVersion = versionAfter
             } else {
                 syncRules(fromVersion = versionAfter)

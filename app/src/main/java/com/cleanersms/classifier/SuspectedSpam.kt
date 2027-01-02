@@ -14,7 +14,7 @@ data class SpamEvaluation(
     val category: MessageCategory,
 )
 
-/** A non-destructive warning the UI can show for the latest received message of a thread. */
+/** A non-destructive warning the UI shows inline on one specific received message. */
 data class SpamWarning(
     val messageId: Long,
     val address: String,
@@ -50,7 +50,9 @@ class SpamCache(private val maxEntries: Int = 512) {
  * it only answers "is this likely spam?" and lets the user dismiss the flag locally.
  */
 object SuspectedSpam {
-    private val cache = SpamCache(512)
+    // Long bank/OTP threads can have hundreds of distinct messages; keep enough evaluations so
+    // reopening or scrolling a thread stays cheap.
+    private val cache = SpamCache(2048)
 
     @Volatile
     private var feedback: SpamFeedback? = null
@@ -77,29 +79,30 @@ object SuspectedSpam {
     fun suggestedCategory(context: Context, address: String, body: String): MessageCategory? =
         evaluate(context, address, body)?.category
 
-    fun isSuspected(context: Context, address: String, body: String): Boolean {
-        val evaluation = evaluate(context, address, body) ?: return false
-        if (!evaluation.suspected) return false
-        val fingerprint = SpamFeedback.fingerprint(address, body)
-        return !feedback(context).isDismissed(address, fingerprint)
-    }
-
-    /** Latest received message that would raise the thread banner, unless dismissed. */
-    fun warningFor(context: Context, messages: List<Message>): SpamWarning? {
-        val latest = messages.lastOrNull {
-            it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && it.body.isNotBlank()
-        } ?: return null
-        val evaluation = evaluate(context, latest.address, latest.body) ?: return null
-        if (!evaluation.suspected) return null
-        val fingerprint = SpamFeedback.fingerprint(latest.address, latest.body)
-        if (feedback(context).isDismissed(latest.address, fingerprint)) return null
-        return SpamWarning(
-            messageId = latest.id,
-            address = latest.address,
-            fingerprint = fingerprint,
-            score = evaluation.score,
-            reasons = evaluation.reasons,
-        )
+    /**
+     * Every received (INBOX, non-blank) message in [messages] that is suspected spam and has not
+     * been dismissed, keyed by message id. Each message is evaluated on its own so a long
+     * conversation only marks the actual flagged message(s), never the whole sender/thread.
+     * Call from a background dispatcher: results are cached by sender+body fingerprint.
+     */
+    fun warningsFor(context: Context, messages: List<Message>): Map<Long, SpamWarning> {
+        val fb = feedback(context)
+        val warnings = LinkedHashMap<Long, SpamWarning>()
+        for (message in messages) {
+            if (message.type != Telephony.Sms.MESSAGE_TYPE_INBOX || message.body.isBlank()) continue
+            val evaluation = evaluate(context, message.address, message.body) ?: continue
+            if (!evaluation.suspected) continue
+            val fingerprint = SpamFeedback.fingerprint(message.address, message.body)
+            if (fb.isDismissed(message.address, fingerprint)) continue
+            warnings[message.id] = SpamWarning(
+                messageId = message.id,
+                address = message.address,
+                fingerprint = fingerprint,
+                score = evaluation.score,
+                reasons = evaluation.reasons,
+            )
+        }
+        return warnings
     }
 
     /** Warm the cache when a new SMS is stored (called on a background dispatcher). */

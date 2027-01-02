@@ -1,5 +1,5 @@
 <resources>
-    <string name="spam_suspected">Suspected spam</string>
+    <string name="spam_suspected">This message looks like spam</string>
     <string name="spam_looks_fine">Looks fine</string>
     <string name="spam_reason_suspicious_link">Contains a suspicious link</string>
     <string name="spam_reason_kyc_link">Looks like a fake KYC link</string>

@@ -42,7 +42,7 @@ class HybridThresholdsTest {
     }
 
     @Test
-    fun modelDecisionFollowsContextThresholdAndReportsModelReason() {
+    fun modelDecisionIsLimitedToHighConfidenceUnsolicitedSpam() {
         val promotional = ClassifierTestFixtures.rowById("R3_uci_free_entry")
         val result = engine.classify(promotional["text"] as String, promotional["sender"] as? String ?: "")
         assertTrue(result.ruleSpam)
@@ -50,7 +50,8 @@ class HybridThresholdsTest {
         assertFalse(result.modelSpam)
         assertTrue(result.reasons.contains("prize_scam"))
 
-        // A generic UCI spam row without rule hits is flagged by the model at the base threshold.
+        // A model-only flag in the fixture must be an unsolicited spam_scam/promotional row that
+        // clears its high-confidence model gate.
         val modelOnly = ClassifierTestFixtures.goldenRows.first {
             MiniJson.obj(it["hybrid"])["model_spam"] == true
         }
@@ -58,6 +59,44 @@ class HybridThresholdsTest {
         assertTrue(flagged.modelSpam)
         assertTrue(flagged.spamSuspected)
         assertTrue(flagged.reasons.contains("model_spam"))
-        assertTrue(flagged.score >= flagged.threshold)
+        assertTrue(flagged.smsLensCategory == "spam_scam" || flagged.smsLensCategory == "promotional")
+        val gate = if (flagged.smsLensCategory == "spam_scam") HybridThresholds.MODEL_SPAM_SCAM
+        else HybridThresholds.MODEL_PROMOTIONAL
+        assertTrue(flagged.score >= gate)
+
+        // Categories outside spam_scam/promotional never get a model-only flag.
+        for (row in ClassifierTestFixtures.goldenRows) {
+            val res = engine.classify(row["text"] as String, row["sender"] as? String ?: "")
+            if (res.smsLensCategory != "spam_scam" && res.smsLensCategory != "promotional") {
+                assertFalse("${row["id"]} model-flagged outside unsolicited categories", res.modelSpam)
+            }
+        }
+    }
+
+    @Test
+    fun bankingAndOtpContextsAreProtectedFromModelOnlyFlags() {
+        // otp_security text with a high model score: protected even though score >= BASE.
+        val cvv = ClassifierTestFixtures.rowById("S03_cvv_pin")
+        val cvvResult = engine.classify(cvv["text"] as String, cvv["sender"] as? String ?: "")
+        assertEquals("otp_security", cvvResult.smsLensCategory)
+        assertTrue("fixture should exceed the base threshold", cvvResult.score >= HybridThresholds.BASE)
+        assertFalse(cvvResult.modelSpam)
+        assertFalse(cvvResult.spamSuspected)
+        assertEquals(0, cvvResult.reasons.size)
+
+        // banking_finance context is protected, and rules still catch bank-template phishing.
+        val bank = engine.classify(
+            "Rs.5,000.00 debited from A/c XX1234 on 02-Jan-27. Avl Bal: Rs.42,310.25. -HDFC Bank",
+            "VM-HDFCBK-T",
+        )
+        assertFalse(bank.modelSpam)
+        assertFalse(bank.spamSuspected)
+        val phishing = engine.classify(
+            "Rs.25,000.00 debited from A/c XX1234. Verify now: http://axisbank-verify.in/login",
+            "VM-HDFCBK-T",
+        )
+        assertTrue(phishing.ruleSpam)
+        assertTrue(phishing.spamSuspected)
+        assertFalse(phishing.modelSpam)
     }
 }

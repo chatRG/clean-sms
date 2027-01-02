@@ -166,7 +166,6 @@ import com.cleanersms.ui.rowClickable
 import com.cleanersms.ui.search.SearchBarLayout
 import com.cleanersms.ui.snappyEffectsSpec
 import com.cleanersms.ui.snappySpatialSpec
-import com.cleanersms.ui.spam.SuspectedSpamBadge
 import com.cleanersms.ui.theme.Allo
 import com.cleanersms.ui.theme.Spacing
 import java.time.LocalDate
@@ -226,7 +225,6 @@ object MainInboxTestTags {
     fun tabCount(index: Int) = "main_tab_count_$index"
     fun thread(id: Long) = "main_thread_$id"
     fun unreadBadge(threadId: Long) = "main_unread_badge_$threadId"
-    fun spamBadge(threadId: Long) = "main_spam_badge_$threadId"
     fun otp(id: Long) = "main_otp_$id"
     fun otpCode(id: Long) = "main_otp_code_$id"
     fun message(id: Long) = "main_message_$id"
@@ -1085,13 +1083,6 @@ private fun ThreadRow(
                                 Text(item.unreadCount.toString(), style = MaterialTheme.typography.labelSmallEmphasized)
                             }
                         }
-                        if (item.spamSuspected) {
-                            SuspectedSpamBadge(
-                                Modifier
-                                    .padding(start = Spacing.Xs)
-                                    .testTag(MainInboxTestTags.spamBadge(item.threadId)),
-                            )
-                        }
                         SenderRuleIcons(item.rules)
                     }
                     Text(formatDate(item.date), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = Spacing.Sm))
@@ -1299,9 +1290,6 @@ private fun MessageList(
                                     modifier = Modifier.weight(1f, fill = false),
                                 )
                                 SenderRuleIcons(rules[item.threadId].orEmpty())
-                                if (item.spamSuspected) {
-                                    SuspectedSpamBadge(Modifier.padding(start = Spacing.Xs))
-                                }
                             }
                             Text(formatDate(item.date), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = Spacing.Sm))
                             if (showSimBadge && (item.simSlot != null || item.subscriptionId != null)) {

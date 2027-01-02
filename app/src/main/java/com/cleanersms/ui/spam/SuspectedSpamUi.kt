@@ -26,9 +26,9 @@ import com.cleanersms.ui.theme.SpamDangerContent
 import com.cleanersms.ui.theme.SpamDangerOutline
 
 /**
- * Compact, non-destructive warning shown at the top of a conversation when the local hybrid
- * classifier suspects its latest received message. Text only (no links), with a local
- * "Looks fine" action that remembers the dismissal for this sender + message.
+ * Compact, non-destructive warning shown inline, attached to the specific received message the
+ * local hybrid classifier suspects. Text only (no links), with a local "Looks fine" action that
+ * remembers the dismissal for exactly this sender + message fingerprint.
  */
 @Composable
 fun SuspectedSpamBanner(
@@ -77,35 +77,6 @@ fun SuspectedSpamBanner(
             ) {
                 Text(stringResource(R.string.spam_looks_fine))
             }
-        }
-    }
-}
-
-/** Subtle pill on an inbox row whose latest received message is suspected spam. */
-@Composable
-fun SuspectedSpamBadge(modifier: Modifier = Modifier) {
-    Surface(
-        color = SpamDangerContainer,
-        contentColor = SpamDangerContent,
-        shape = MaterialTheme.shapes.extraSmall,
-        modifier = modifier,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = Spacing.Xs, vertical = Spacing.Xxs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_warning),
-                contentDescription = null,
-                tint = SpamDangerContent,
-                modifier = Modifier.size(10.dp),
-            )
-            Text(
-                stringResource(R.string.spam_suspected),
-                style = MaterialTheme.typography.labelSmall,
-                color = SpamDangerContent,
-                modifier = Modifier.padding(start = Spacing.Xxs),
-            )
         }
     }
 }

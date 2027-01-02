@@ -31,6 +31,15 @@ class SmsRulesTest {
         assertFalse(noSuffix.dlt.isDlt)
         assertEquals("unknown", noSuffix.senderKind)
 
+        // Bare known bank sender IDs (non-DLT form) still get bank-sender protection.
+        val bareBank = SmsRules.analyze("Rs.500 debited from your account", "HDFCBK")
+        assertTrue(bareBank.senderTrusted)
+        assertTrue(SmsRules.analyze("Rs.500 debited", "AXISBK").senderTrusted)
+        assertTrue(SmsRules.analyze("Rs.500 debited", "ICICIB").senderTrusted)
+        assertTrue(SmsRules.analyze("Rs.500 debited", "SBIBNK").senderTrusted)
+        assertTrue(SmsRules.analyze("Rs.500 debited", "KOTAKB").senderTrusted)
+        assertFalse(SmsRules.analyze("Hello", "MEESHO").senderTrusted)
+
         assertEquals("shortcode", SmsRules.analyze("Hi", "620014").senderKind)
         assertEquals("phone", SmsRules.analyze("Hi", "+919876543210").senderKind)
         assertEquals("unknown", SmsRules.analyze("Hi", "MEESHO").senderKind)
@@ -87,6 +96,75 @@ class SmsRulesTest {
         val example = SmsRules.analyzeUrl("https://acme.example/f")
         assertTrue(example.example)
         assertTrue(example.reasons.isEmpty())
+
+        // Official bank/government namespaces are trusted without listing every domain.
+        for (url in listOf(
+            "https://hdfc.bank.in/personal/kyc",
+            "https://www.sbiyono.sbi/",
+            "https://netbanking.hdfcbank.com/netbanking/",
+            "https://www.maharashtra.gov.in/",
+            "https://results.nic.in/",
+            "https://www.rblbank.com/",
+            "https://www.pnbindia.in/",
+            "https://www.zerodha.com/",
+            "https://www.nseindia.com/",
+            "https://www.npci.org.in/",
+        )) {
+            val info = SmsRules.analyzeUrl(url)
+            assertTrue("$url should be trusted", info.trusted)
+            assertTrue("$url should have no reasons", info.reasons.isEmpty())
+            assertFalse("$url should not be high risk", info.highRisk)
+        }
+
+        // Generic bank/pay words in a host are no longer suspicious on their own.
+        val genericHost = SmsRules.analyzeUrl("https://bank-info-login.com")
+        assertFalse(genericHost.suspiciousHostName)
+        assertFalse(genericHost.highRisk)
+        assertEquals(0.0, genericHost.riskScore, 0.0)
+
+        // suspicious_host_name (0.55) alone is a weak signal, not high risk; plain http alone neither.
+        val weakHost = SmsRules.analyzeUrl("https://refund-status.com")
+        assertTrue(weakHost.suspiciousHostName)
+        assertFalse(weakHost.highRisk)
+        assertEquals(0.55, weakHost.riskScore, 1e-9)
+        val httpsOnly = SmsRules.analyzeUrl("http://random-site.io/help")
+        assertFalse(httpsOnly.highRisk)
+    }
+
+    @Test
+    fun kycAndUtilityRulesNeedARiskyUntrustedLink() {
+        val benignLink = SmsRules.analyze("Complete your KYC update at https://www.hdfcbank.com/kyc", "VM-HDFCBK-T")
+        assertFalse(benignLink.ruleSpam)
+        assertTrue(benignLink.ruleReasons.isEmpty())
+
+        val harmlessUntrusted = SmsRules.analyze(
+            "Complete KYC update at https://random-site.io/help",
+            "AD-UNKN-S",
+        )
+        assertFalse("an untrusted but zero-risk link is not a KYC scam", harmlessUntrusted.ruleSpam)
+        assertFalse(harmlessUntrusted.ruleReasons.contains("kyc_link_scam"))
+
+        val utilityBenign = SmsRules.analyze(
+            "Electricity bill payment failed, update at https://random-site.io/help",
+            "AD-UNKN-S",
+        )
+        assertFalse("an untrusted but zero-risk link is not a utility scam", utilityBenign.ruleSpam)
+        assertFalse(utilityBenign.ruleReasons.contains("utility_link_scam"))
+
+        val riskyKyc = SmsRules.analyze(
+            "Complete KYC update or account will be blocked: http://sbi-kyc-update.in",
+            "AD-SBI-S",
+        )
+        assertTrue(riskyKyc.ruleSpam)
+        assertTrue(riskyKyc.ruleReasons.contains("kyc_link_scam"))
+
+        val riskyUtility = SmsRules.analyze(
+            "URGENT: Your electricity connection will be disconnected tonight due to unpaid bill. " +
+                "Pay immediately: http://quick-bill-pay.xyz",
+            "AD-ELECT-P",
+        )
+        assertTrue(riskyUtility.ruleSpam)
+        assertTrue(riskyUtility.ruleReasons.contains("utility_link_scam"))
     }
 
     @Test
@@ -166,5 +244,15 @@ class SmsRulesTest {
         val benign = SmsRules.analyze("Your order has been delivered. Thank you.", "AD-SHOP-S")
         assertFalse(benign.ruleSpam)
         assertTrue(benign.ruleReasons.isEmpty())
+
+        val normalBank = SmsRules.analyze(
+            "Rs.2,000 debited from HDFC Bank A/c XX1234. Avl Bal Rs.15,000. " +
+                "View statement at https://www.hdfcbank.com/statement",
+            "VM-HDFCBK-T",
+        )
+        assertFalse(normalBank.ruleSpam)
+        assertTrue(normalBank.ruleReasons.isEmpty())
+        assertTrue(normalBank.trustedUrlPresent)
+        assertFalse(normalBank.urlHighRisk)
     }
 }

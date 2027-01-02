@@ -58,7 +58,7 @@ class ThreadDetailActivity : AppCompatActivity() {
     private var contactPhotoUri by mutableStateOf<String?>(null)
     private var contactLookupUri: String? = null
     private var messageCategory = MessageCategory.UNKNOWN
-    private var spamWarning by mutableStateOf<SpamWarning?>(null)
+    private var spamWarnings by mutableStateOf<Map<Long, SpamWarning>>(emptyMap())
     private var targetMessageId: Long? = null
     private var highlightedMessageId by mutableStateOf<Long?>(null)
     private var scrollRequest by mutableIntStateOf(0)
@@ -162,9 +162,9 @@ class ThreadDetailActivity : AppCompatActivity() {
                         senderRules = senderRules,
                         onSenderRule = ::setSenderRule,
                         onDeleteThread = ::deleteThread,
-                        spamWarning = spamWarning,
+                        spamWarnings = spamWarnings,
                         onDismissSpam = { warning ->
-                            spamWarning = null
+                            spamWarnings = spamWarnings - warning.messageId
                             lifecycleScope.launch {
                                 withContext(Dispatchers.IO) { SuspectedSpam.dismiss(this@ThreadDetailActivity, warning) }
                             }
@@ -368,10 +368,10 @@ class ThreadDetailActivity : AppCompatActivity() {
     private fun loadMessages() {
         loadJob?.cancel() // newest load wins
         loadJob = lifecycleScope.launch {
-            val (ids, loaded, warning) = withContext(Dispatchers.IO) {
+            val (ids, loaded, warnings) = withContext(Dispatchers.IO) {
                 val ids = SenderGroups.threadIds(this@ThreadDetailActivity, threadId, contactAddress)
                 val loaded = queryMessages(ids).also { ids.forEach { MarkReadReceiver.markThreadRead(this@ThreadDetailActivity, it) } }
-                Triple(ids, loaded, SuspectedSpam.warningFor(this@ThreadDetailActivity, loaded))
+                Triple(ids, loaded, SuspectedSpam.warningsFor(this@ThreadDetailActivity, loaded))
             }
             threadIds = ids
             // The provider drops a thread with its last SMS. If this thread just lost its last one
@@ -383,7 +383,7 @@ class ThreadDetailActivity : AppCompatActivity() {
             // Only a new last message (or a target to jump to) scrolls; deleting older ones leaves the reader in place
             val scroll = targetMessageId != null || loaded.lastOrNull()?.id != messages.lastOrNull()?.id
             messages = loaded
-            spamWarning = warning
+            spamWarnings = warnings
             val target = targetMessageId
             if (target != null) {
                 highlightedMessageId = loaded.firstOrNull { it.id == target }?.id ?: loaded.lastOrNull()?.id

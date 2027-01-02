@@ -16,7 +16,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.cleanersms.classifier.SuspectedSpam
 import com.cleanersms.ui.inbox.InboxPage
 import com.cleanersms.ui.inbox.key
 import com.cleanersms.ui.inbox.orderPages
@@ -109,7 +108,6 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
         val map = LinkedHashMap<Long, ThreadItem>()
         val unreadCounts = mutableMapOf<Long, Int>()
         val threadsWithSpam = mutableSetOf<Long>()
-        val suspectedByThread = mutableMapOf<Long, Boolean>()
 
         cursor?.use { c ->
             val idxThread = c.getColumnIndex("thread_id")
@@ -118,23 +116,16 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
             val idxBody = c.getColumnIndex("body")
             val idxRead = c.getColumnIndex("read")
             val idxId = c.getColumnIndex("_id")
-            val idxType = c.getColumnIndex("type")
 
             while (c.moveToNext()) {
                 val threadId = if (idxThread >= 0) c.getLong(idxThread) else -1L
                 val body = if (idxBody >= 0) c.getString(idxBody) ?: "" else ""
                 val address = if (idxAddress >= 0) c.getString(idxAddress) ?: "Unknown" else "Unknown"
                 val messageId = if (idxId >= 0) c.getLong(idxId) else -1L
-                val type = if (idxType >= 0) c.getInt(idxType) else Telephony.Sms.MESSAGE_TYPE_INBOX
-                
+
                 // Check if this message is spam
                 if (SpamDetector.isSpam(body)) {
                     threadsWithSpam.add(threadId)
-                }
-                // Rows arrive newest first, so the first received message per thread is its latest.
-                // Classify it once (cached by sender+body hash) for the subtle Suspected spam badge.
-                if (type == Telephony.Sms.MESSAGE_TYPE_INBOX && threadId !in suspectedByThread) {
-                    suspectedByThread[threadId] = SuspectedSpam.isSuspected(app, address, body)
                 }
                 
                 if (!map.containsKey(threadId)) {
@@ -169,7 +160,6 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
                 unreadCount = unread,
                 markedUnread = item.threadId in threadsMarkedUnread,
                 hasSpam = hasSpam,
-                spamSuspected = suspectedByThread[item.threadId] ?: false,
             )
         }
     }
@@ -253,7 +243,6 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
                 val idxDate = cursor.getColumnIndex("date")
                 val idxRead = cursor.getColumnIndex("read")
                 val idxSubId = cursor.getColumnIndex("sub_id")
-                val idxType = cursor.getColumnIndex("type")
 
                 while (cursor.moveToNext()) {
                     val messageId = if (idxId >= 0) cursor.getLong(idxId) else continue
@@ -263,7 +252,6 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
                     val body = if (idxBody >= 0) cursor.getString(idxBody) ?: "" else ""
                     val date = if (idxDate >= 0) cursor.getLong(idxDate) else 0L
                     val read = if (idxRead >= 0) cursor.getInt(idxRead) else 1
-                    val type = if (idxType >= 0) cursor.getInt(idxType) else Telephony.Sms.MESSAGE_TYPE_INBOX
                     val subIdRaw = if (idxSubId >= 0) cursor.getInt(idxSubId) else -1
                     val subscriptionId = if (subIdRaw >= 0) subIdRaw else null
                     val simSlot = subscriptionId?.let(simSlots::slotFor)
@@ -290,7 +278,6 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
                         isUnread = read == 0,
                         subscriptionId = subscriptionId,
                         simSlot = simSlot,
-                        spamSuspected = type == Telephony.Sms.MESSAGE_TYPE_INBOX && SuspectedSpam.isSuspected(app, address, body),
                     ))
                 }
             }

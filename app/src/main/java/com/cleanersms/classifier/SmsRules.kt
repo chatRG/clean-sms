@@ -72,11 +72,17 @@ object SmsRules {
     // Trusted brand / government domains (exact host or subdomain match)
     // ---------------------------------------------------------------------
     private val TRUSTED_DOMAINS = setOf(
-        "hdfcbank.com", "icicibank.com", "sbi.co.in", "onlinesbi.sbi", "axisbank.com",
-        "kotak.com", "kotak811.com", "yesbank.in", "indusind.com", "federalbank.co.in",
-        "bankofbaroda.in", "bankofindia.co.in", "canarabank.com", "pnb.bank.in",
-        "unionbankofindia.co.in", "idfcfirstbank.com", "aubank.in", "bajajfinserv.in",
-        "hsbc.co.in", "bobcard.co.in", "hdfcsec.com", "icicidirect.com", "licindia.in",
+        "pnbindia.in", "bankofindia.co.in", "bankofbaroda.in", "canarabank.com",
+        "unionbankofindia.co.in", "bankofmaharashtra.in", "centralbankofindia.co.in",
+        "ucobank.com", "iob.in", "rblbank.com", "rbl.co.in", "au.bank.in", "aubank.in",
+        "equitasbank.com", "ujjivansfb.in", "bandhanbank.com", "idfcfirstbank.com",
+        "yesbank.in", "indusind.com", "federalbank.co.in", "hsbc.co.in", "citibank.co.in",
+        "icicibank.com", "icicidirect.com", "hdfcbank.com", "hdfcsec.com", "axisbank.com",
+        "kotak.com", "kotak811.com", "sbi.co.in", "sbiyono.sbi", "onlinesbi.sbi",
+        "pnb.bank.in", "bobcard.co.in", "bajajfinserv.in", "bajajfinance.in",
+        "tatacapital.com", "zerodha.com", "groww.in", "upstox.com", "angelone.in",
+        "nseindia.com", "bseindia.com", "cdslindia.com", "nsdl.co.in", "npci.org.in",
+        "licindia.in",
         "smallcase.com", "dezerv.in", "finvu.in", "tickertape.in", "transunioncibil.com",
         "cibil.com", "cred.club",
         "paytm.com", "phonepe.com", "googlepay.com", "amazonpay.in", "bhim.org",
@@ -104,7 +110,7 @@ object SmsRules {
         "goibibo", "irctc", "indigo", "goindigo", "airtel", "jio", "vi", "bsnl",
         "delhivery", "shadowfax", "xpressbees", "bluedart", "dtdc", "indiapost",
         "uidai", "incometax", "epfo", "epfindia", "indianrail", "indianrailways",
-        "mea", "ndma", "mahadiscom", "apollo247", "netflix", "spotify",
+        "mea", "ndma", "mahadiscom", "mseb", "apollo247", "netflix", "spotify",
     )
 
     private val SHORTENERS = setOf(
@@ -120,12 +126,23 @@ object SmsRules {
         "gdn", "ml", "tk", "ga", "cf", "gq", "ru", "cn",
     )
 
+    // Host tokens that clearly signal a scam portal on their own. Generic words that occur in
+    // real bank/payment hosts (bank, pay, bill, secure, login, account, update, support) are
+    // deliberately absent; a suspicious host name is only a weak signal (0.55) anyway.
     private val SUSPICIOUS_HOST_RE = ci(
-        """(?:^|[.\-])(verify|secure|login|signin|kyc|update|account|bank|wallet|refund|support|helpdesk|reward|offer|loan|bill|pay|apply|claim|prize|win)""",
+        """(?:^|[.\-])(verify|signin|kyc|wallet|refund|helpdesk|reward|loan|claim|prize|win)(?![a-z])""",
     )
 
     // DLT header: two-letter operator/principal + brand code + category suffix
     private val DLT_RE = Regex("""([A-Z]{2})-([A-Z0-9]{2,12})-([STGPC])""", RegexOption.IGNORE_CASE)
+
+    // Bank/financial sender IDs that are sent as bare alphanumeric headers (no TRAI -T/-S/-G
+    // suffix) on some networks; treat those as trusted bank senders too.
+    private val BARE_TRUSTED_SENDER_CODES = setOf(
+        "HDFCBK", "ICICIB", "SBIBNK", "AXISBK", "KOTAKB", "FEDBNK", "IDFCFB", "INDUSB",
+        "PNBSMS", "UNIONB", "YESBNK", "AUBANK", "BOB", "BOBTXN", "BOBCRD", "BOIIND",
+        "CANBNK", "HSBCIN", "BAJAJF", "CREDIN", "PAYTM", "PAYTMB", "PHONPE",
+    )
 
     private val TRUSTED_SENDER_CODES = setOf(
         "HDFCBK", "ICICIB", "SBIBNK", "AXISBK", "KOTAKB", "PAYTM", "PAYTMB", "AIRTEL",
@@ -204,8 +221,13 @@ object SmsRules {
 
     private fun isIp(host: String): Boolean = IP_RE.matchEntire(host) != null
 
+    // RBI's .bank.in, SBI's .sbi and the government .gov.in/.nic.in TLDs are official-only
+    // namespaces; any host under them is trusted without listing every bank/branch.
+    private val TRUSTED_SUFFIXES = listOf("bank.in", "sbi", "gov.in", "nic.in")
+
     private fun domainTrusted(host: String): Boolean =
-        TRUSTED_DOMAINS.any { host == it || host.endsWith(".$it") }
+        TRUSTED_DOMAINS.any { host == it || host.endsWith(".$it") } ||
+            TRUSTED_SUFFIXES.any { host == it || host.endsWith(".$it") }
 
     private fun isExample(host: String): Boolean = host == "example" || host.endsWith(".example")
 
@@ -261,12 +283,14 @@ object SmsRules {
         var score = 0.0
         for (reason in reasons) score += weights[reason] ?: 0.0
         val riskScore = minOf(1.0, score)
+        // A strong reason alone makes a URL high risk; a weak host-name hit (0.55) needs another
+        // signal to reach the 0.65 bar, and plain http (0.1) never does on its own.
         val high = reasons.any {
             it in setOf(
                 "lookalike_brand", "punycode", "ip_url", "suspicious_tld", "shortener",
-                "brand_in_path", "suspicious_host_name",
+                "brand_in_path",
             )
-        }
+        } || riskScore >= 0.65 - 1e-9
         return UrlInfo(
             raw = raw,
             host = host,
@@ -419,7 +443,8 @@ object SmsRules {
             isPhone -> "phone"
             else -> "unknown"
         }
-        val senderTrusted = dlt.isDlt && dlt.suffix in setOf("T", "S", "G") && dlt.brandCode in TRUSTED_SENDER_CODES
+        val senderTrusted = (dlt.isDlt && dlt.suffix in setOf("T", "S", "G") && dlt.brandCode in TRUSTED_SENDER_CODES) ||
+            (!dlt.isDlt && cleanSender.uppercase(Locale.ROOT) in BARE_TRUSTED_SENDER_CODES)
         val senderPromo = dlt.isDlt && dlt.suffix == "P"
         val senderGovt = dlt.isDlt && dlt.suffix == "G"
 
@@ -467,10 +492,13 @@ object SmsRules {
                 highRiskUrl || cues["bank_or_kyc_update"] == true || lower.contains("bank details")
                 )
         ) reasons.add("refund_scam")
-        if (cues["kyc"] == true && cues["bank_or_kyc_update"] == true && (highRiskUrl || untrustedUrls.isNotEmpty())) {
+        // A KYC/utility threat only becomes a link scam with a genuinely risky untrusted URL
+        // (not just any link, and never a trusted bank/government domain).
+        val riskyUntrusted = untrustedUrls.any { it.highRisk || it.riskScore >= 0.5 }
+        if (cues["kyc"] == true && cues["bank_or_kyc_update"] == true && riskyUntrusted) {
             reasons.add("kyc_link_scam")
         }
-        if (cues["utility_threat"] == true && (highRiskUrl || untrustedUrls.isNotEmpty())) {
+        if (cues["utility_threat"] == true && riskyUntrusted) {
             reasons.add("utility_link_scam")
         }
         if (highRiskUrl && (riskWithContext || cues["click"] == true || bankClaim || otp.detected)) {

@@ -27,6 +27,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import com.cleanersms.classifier.SpamWarning
 import com.cleanersms.ui.SenderMenuTestTags
 import com.cleanersms.ui.theme.CleanSmsTheme
 import com.cleanersms.ui.thread.ThreadDetailScreen
@@ -136,6 +137,61 @@ class ThreadDetailScreenTest {
         composeRule.onNodeWithContentDescription("Spam warning").assertIsDisplayed()
         composeRule.onNodeWithTag(ThreadDetailTestTags.COMPOSER).assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Call").assertDoesNotExist()
+    }
+
+    @Test
+    fun suspectedSpamWarningIsAttachedToItsOwnMessageAndDismissedSeparately() {
+        val warning = SpamWarning(
+            messageId = 2,
+            address = "VM-OFFER-T",
+            fingerprint = "fp",
+            score = 0.9,
+            reasons = listOf("model_spam"),
+        )
+        var dismissed: SpamWarning? = null
+        composeRule.setContent {
+            CleanSmsTheme {
+                ThreadDetailScreen(
+                    contactName = null,
+                    contactAddress = "VM-OFFER-T",
+                    contactPhotoUri = null,
+                    category = MessageCategory.PROMOTIONAL,
+                    messages = listOf(
+                        message(1, "Your bank statement is ready", type = 1),
+                        message(2, "Win a prize now", type = 1),
+                        message(3, "Your bill payment was received", type = 1),
+                    ),
+                    messageText = "",
+                    showComposer = false,
+                    selectedSimNumber = null,
+                    showSimSelector = false,
+                    highlightedMessageId = null,
+                    scrollRequest = 1,
+                    starredIds = emptySet(),
+                    onBack = {},
+                    onAvatarClick = {},
+                    onCall = {},
+                    onMessageChange = {},
+                    onSimToggle = {},
+                    onSend = {},
+                    onHighlightFinished = {},
+                    onToggleStar = {},
+                    onReportSpam = {},
+                    onDelete = {},
+                    onForward = {},
+                    onCopy = {},
+                    spamWarnings = mapOf(2L to warning),
+                    onDismissSpam = { dismissed = it },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(ThreadDetailTestTags.spamBanner(2)).assertIsDisplayed()
+        composeRule.onNodeWithTag(ThreadDetailTestTags.spamBanner(1)).assertDoesNotExist()
+        composeRule.onNodeWithTag(ThreadDetailTestTags.spamBanner(3)).assertDoesNotExist()
+        composeRule.onNodeWithText("This message looks like spam").assertIsDisplayed()
+        composeRule.onNodeWithTag(ThreadDetailTestTags.spamDismiss(2)).performClick()
+        composeRule.runOnIdle { assertEquals(warning, dismissed) }
     }
 
     @Test

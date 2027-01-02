@@ -7,9 +7,14 @@ import org.junit.Test
 import kotlin.math.abs
 
 /**
- * Numerical parity of the Kotlin ports against the Python/Node prototype outputs recorded in
- * golden_hybrid.jsonl.gz (adversarial 47 incl. R1-R4, hard negatives 150, stress 31, UCI and
- * CloveAI samples, plus two Hindi probes).
+ * Regression parity against golden_hybrid.jsonl.gz (adversarial 47 incl. R1-R4, hard negatives
+ * 150, stress 31, UCI and CloveAI samples, plus two Hindi probes).
+ *
+ * smslens and the hashed score must match the Python/Node prototype exactly. The rules and
+ * hybrid sections were refreshed after tightening the bank-safe policy (trusted `.bank.in`/
+ * `.sbi`/`.gov.in`/`.nic.in` suffixes and bank domains, narrower suspicious-host tokens, highRisk
+ * requiring real risk, KYC/utility rules requiring a risky link, transactional model guard); the
+ * reviewer examples and adversarial/hard-negative sets still hold.
  */
 class HybridParityTest {
     private val engine get() = ClassifierTestFixtures.engine
@@ -73,7 +78,7 @@ class HybridParityTest {
     }
 
     @Test
-    fun rulesMatchPythonPrototypeExactly() {
+    fun rulesMatchTightenedPolicyFixtureExactly() {
         for (row in rows) {
             val id = row["id"] as String
             val expected = MiniJson.obj(row["rules"])
@@ -128,7 +133,7 @@ class HybridParityTest {
     }
 
     @Test
-    fun hybridFlagsMatchPrototypeOnEveryGoldenRow() {
+    fun hybridFlagsMatchFixtureOnEveryGoldenRow() {
         for (row in rows) {
             val id = row["id"] as String
             val expected = MiniJson.obj(row["hybrid"])
@@ -169,7 +174,14 @@ class HybridParityTest {
         }
         val stressSpam = rows.filter { it["dataset"] == "stress" && (it["y"] as Number).toInt() == 1 }
         val stressHam = rows.filter { it["dataset"] == "stress" && (it["y"] as Number).toInt() == 0 }
-        assertEquals(18, stressSpam.count { results.getValue(it["id"] as String).spamSuspected })
+        // Deliberate precision policy trade-off from 18 to 16:
+        //  - S03_cvv_pin is smsLens otp_security (bank/card security context) and is no longer
+        //    model-only flagged; its text has no deterministic rule hit.
+        //  - S07_toll_click relied solely on the generic "pay" host token + http; generic host
+        //    tokens were removed, so the URL is no longer high risk on its own.
+        assertEquals(16, stressSpam.count { results.getValue(it["id"] as String).spamSuspected })
+        assertFalse(results.getValue("S03_cvv_pin").modelSpam)
+        assertFalse(results.getValue("S07_toll_click").spamSuspected)
         assertEquals(0, stressHam.count { results.getValue(it["id"] as String).spamSuspected })
         // Hashed model alone on R1-R4, matching REPORT.md.
         assertClose("R1 model", 0.163, results.getValue("R1_hdfc_tail").score, 0.002)

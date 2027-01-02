@@ -166,8 +166,8 @@ object ThreadDetailTestTags {
     const val SELECTION_COPY = "thread_selection_copy"
     const val SELECTION_DELETE = "thread_selection_delete"
     const val HEADER = "thread_header"
-    const val SPAM_BANNER = "thread_spam_banner"
-    const val SPAM_DISMISS = "thread_spam_dismiss"
+    fun spamBanner(id: Long) = "thread_spam_banner_$id"
+    fun spamDismiss(id: Long) = "thread_spam_dismiss_$id"
     fun messageMenu(id: Long) = "thread_message_menu_$id"
     fun starred(id: Long) = "thread_starred_$id"
     fun check(id: Long) = "thread_check_$id"
@@ -204,7 +204,7 @@ fun ThreadDetailScreen(
     senderRules: Set<SenderRule> = emptySet(),
     onSenderRule: (SenderRule, Boolean) -> Unit = { _, _ -> },
     onDeleteThread: () -> Unit = {},
-    spamWarning: SpamWarning? = null,
+    spamWarnings: Map<Long, SpamWarning> = emptyMap(),
     onDismissSpam: (SpamWarning) -> Unit = {},
 ) {
     // TRAI takes complaints for 7 days, from the number that got the message (see TraiReport)
@@ -355,22 +355,6 @@ fun ThreadDetailScreen(
                     selectionCount = selected.size,
                     onExitSelection = { selectedIds = emptySet() },
                 )
-                AnimatedVisibility(
-                    visible = spamWarning != null,
-                    enter = fadeIn(snappyEffectsSpec()),
-                    exit = fadeOut(quickEffectsSpec()),
-                ) {
-                    spamWarning?.let { warning ->
-                        SuspectedSpamBanner(
-                            warning = warning,
-                            onDismiss = { onDismissSpam(warning) },
-                            dismissModifier = Modifier.testTag(ThreadDetailTestTags.SPAM_DISMISS),
-                            modifier = Modifier
-                                .padding(start = Spacing.Page, end = Spacing.Page, top = Spacing.Sm, bottom = Spacing.Sm)
-                                .testTag(ThreadDetailTestTags.SPAM_BANNER),
-                        )
-                    }
-                }
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
@@ -391,33 +375,47 @@ fun ThreadDetailScreen(
                                 DayIndicator(item.label)
                             }
                             is MessageListItem.MessageItem -> item(key = "message:${item.message.id}") {
-                                MessageBubble(
-                                    modifier = Modifier.animateItem(
+                                Column(
+                                    Modifier.animateItem(
                                         fadeInSpec = snappyEffectsSpec(),
                                         placementSpec = snappySpatialSpec(),
                                         fadeOutSpec = quickEffectsSpec(),
                                     ),
-                                    message = item.message,
-                                    highlighted = item.message.id == highlightedMessageId,
-                                    onHighlightFinished = onHighlightFinished,
-                                    starred = item.message.id in starredIds,
-                                    now = now,
-                                    is24Hour = is24Hour,
-                                    locale = locale,
-                                    showSimBadge = showSimBadge,
-                                    firstLineMiddle = firstLineMiddle,
-                                    selecting = selecting,
-                                    selected = item.message.id in selectedIds,
-                                    onSelect = { selectedIds = selectedIds + item.message.id },
-                                    onToggleSelected = {
-                                        selectedIds = if (item.message.id in selectedIds) selectedIds - item.message.id else selectedIds + item.message.id
-                                    },
-                                    onToggleStar = { onToggleStar(listOf(item.message)) },
-                                    onReport = { pendingReport = item.message },
-                                    onDelete = { pendingDelete = listOf(item.message) },
-                                    onForward = { onForward(item.message) },
-                                    onCopy = { onCopy(listOf(item.message)) },
-                                )
+                                ) {
+                                    // The warning belongs to this exact message, not the sender/thread.
+                                    spamWarnings[item.message.id]?.let { warning ->
+                                        SuspectedSpamBanner(
+                                            warning = warning,
+                                            onDismiss = { onDismissSpam(warning) },
+                                            dismissModifier = Modifier.testTag(ThreadDetailTestTags.spamDismiss(item.message.id)),
+                                            modifier = Modifier
+                                                .padding(start = Spacing.Sm, end = Spacing.Sm, top = Spacing.Xs)
+                                                .testTag(ThreadDetailTestTags.spamBanner(item.message.id)),
+                                        )
+                                    }
+                                    MessageBubble(
+                                        message = item.message,
+                                        highlighted = item.message.id == highlightedMessageId,
+                                        onHighlightFinished = onHighlightFinished,
+                                        starred = item.message.id in starredIds,
+                                        now = now,
+                                        is24Hour = is24Hour,
+                                        locale = locale,
+                                        showSimBadge = showSimBadge,
+                                        firstLineMiddle = firstLineMiddle,
+                                        selecting = selecting,
+                                        selected = item.message.id in selectedIds,
+                                        onSelect = { selectedIds = selectedIds + item.message.id },
+                                        onToggleSelected = {
+                                            selectedIds = if (item.message.id in selectedIds) selectedIds - item.message.id else selectedIds + item.message.id
+                                        },
+                                        onToggleStar = { onToggleStar(listOf(item.message)) },
+                                        onReport = { pendingReport = item.message },
+                                        onDelete = { pendingDelete = listOf(item.message) },
+                                        onForward = { onForward(item.message) },
+                                        onCopy = { onCopy(listOf(item.message)) },
+                                    )
+                                }
                             }
                         }
                     }

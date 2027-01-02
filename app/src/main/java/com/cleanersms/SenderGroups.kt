@@ -55,6 +55,5 @@ fun groupBySender(threads: List<ThreadItem>): List<ThreadItem> =
                 unreadCount = group.sumOf { it.unreadCount },
                 markedUnread = group.any { it.markedUnread },
                 hasSpam = group.any { it.hasSpam },
-                spamSuspected = group.any { it.spamSuspected },
             )
         }

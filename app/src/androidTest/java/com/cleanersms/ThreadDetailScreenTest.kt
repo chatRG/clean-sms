@@ -27,6 +27,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import com.cleanersms.ui.SenderMenuTestTags
 import com.cleanersms.ui.theme.CleanSmsTheme
 import com.cleanersms.ui.thread.ThreadDetailScreen
 import com.cleanersms.ui.thread.ThreadDetailTestTags
@@ -264,6 +265,45 @@ class ThreadDetailScreenTest {
         val screen = composeRule.onNodeWithTag(ThreadDetailTestTags.MESSAGE_LIST).getBoundsInRoot()
         assertEquals("same distance from both edges", (checks[0].left - screen.left).value, (screen.right - checks[2].right).value, 0.5f)
         assertTrue(checks[0].left >= screen.left)
+    }
+
+    @Test
+    fun deleteThreadButtonSitsBesideTheMenuAndAsksFirst() {
+        var deleted = 0
+        composeRule.setContent {
+            CleanSmsTheme {
+                ThreadDetailScreen(
+                    contactName = "Mom", contactAddress = "+919****3210", contactPhotoUri = null,
+                    category = MessageCategory.PERSONAL,
+                    messages = listOf(message(1, "Hello", type = 1)),
+                    messageText = "", showComposer = false, selectedSimNumber = null, showSimSelector = false,
+                    highlightedMessageId = null, scrollRequest = 1, starredIds = emptySet(),
+                    onBack = {}, onAvatarClick = {}, onCall = {}, onMessageChange = {}, onSimToggle = {}, onSend = {},
+                    onHighlightFinished = {}, onToggleStar = {}, onReportSpam = {}, onDelete = {},
+                    onForward = {}, onCopy = {}, onDeleteThread = { deleted++ },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(ThreadDetailTestTags.DELETE_THREAD).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Delete thread").assertIsDisplayed()
+        composeRule.onNodeWithTag(ThreadDetailTestTags.DELETE_THREAD).performClick()
+        composeRule.onNodeWithText("Delete thread?").assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(0, deleted) }
+        composeRule.onNodeWithTag(ThreadDetailTestTags.DELETE_THREAD_CONFIRM).performClick()
+        composeRule.runOnIdle { assertEquals(1, deleted) }
+    }
+
+    @Test
+    fun senderMenuHoldsNoDeleteAction() {
+        thread(listOf(message(1, "Hello", type = 1)))
+
+        composeRule.onNodeWithTag(SenderMenuTestTags.MENU).performClick()
+        composeRule.onNodeWithTag(SenderMenuTestTags.rule(SenderRule.PINNED)).assertExists()
+        composeRule.onNodeWithTag(SenderMenuTestTags.rule(SenderRule.MUTED)).assertExists()
+        composeRule.onNodeWithTag(SenderMenuTestTags.rule(SenderRule.BLOCKED)).assertExists()
+        composeRule.onNodeWithText("Delete").assertDoesNotExist()
+        composeRule.onNodeWithText("Delete thread").assertDoesNotExist()
     }
 
     private fun messageRow(id: Long) = composeRule.onNodeWithTag(ThreadDetailTestTags.message(id))

@@ -2,7 +2,6 @@ package com.cleanersms.ui.thread
 
 import com.cleanersms.ui.SenderRuleIcons
 import com.cleanersms.ui.SenderMenu
-import com.cleanersms.ui.SenderMenuTestTags
 import com.cleanersms.SenderRule
 import android.text.style.URLSpan
 import androidx.activity.compose.BackHandler
@@ -162,6 +161,8 @@ object ThreadDetailTestTags {
     const val COPY = "thread_copy"
     const val DELETE_DIALOG = "thread_delete_dialog"
     const val DELETE_CONFIRM = "thread_delete_confirm"
+    const val DELETE_THREAD = "thread_delete_thread"
+    const val DELETE_THREAD_CONFIRM = "thread_delete_thread_confirm"
     const val SELECTION_STAR = "thread_selection_star"
     const val SELECTION_COPY = "thread_selection_copy"
     const val SELECTION_DELETE = "thread_selection_delete"
@@ -257,8 +258,8 @@ fun ThreadDetailScreen(
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier.testTag(SenderMenuTestTags.DELETE_CONFIRM),
-                ) { Text(stringResource(R.string.sender_delete)) }
+                    modifier = Modifier.testTag(ThreadDetailTestTags.DELETE_THREAD_CONFIRM),
+                ) { Text(stringResource(R.string.dialog_delete_positive)) }
             },
             dismissButton = {
                 TextButton(
@@ -577,12 +578,15 @@ private fun ThreadHeader(
                             contentDescription = stringResource(R.string.thread_call),
                         )
                     }
-                    if (!contactAddress.isNullOrBlank()) SenderMenu(
-                        senderRules,
-                        onSenderRule,
-                        onDelete = onDeleteThread,
-                        deleteLabel = R.string.sender_delete_thread,
-                    )
+                    if (!contactAddress.isNullOrBlank()) {
+                        AppIconButton(
+                            onClick = onDeleteThread,
+                            icon = painterResource(R.drawable.ic_delete),
+                            contentDescription = stringResource(R.string.sender_delete_thread),
+                            modifier = Modifier.testTag(ThreadDetailTestTags.DELETE_THREAD),
+                        )
+                        SenderMenu(senderRules, onSenderRule)
+                    }
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

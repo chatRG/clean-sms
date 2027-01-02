@@ -467,7 +467,7 @@ fun InboxScreen(
                         icon = painterResource(R.drawable.ic_delete),
                         contentDescription = stringResource(R.string.delete_selected_content_description),
                     )
-                    SenderMenu(selectedSenderRules, onSenderRule, enabled = hasSelection, onDelete = onDeleteRequest)
+                    SenderMenu(selectedSenderRules, onSenderRule, enabled = hasSelection)
                 }
             }
         }

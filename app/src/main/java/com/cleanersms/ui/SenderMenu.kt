@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,8 +34,6 @@ import com.cleanersms.ui.theme.Spacing
 object SenderMenuTestTags {
     const val MENU = "sender_menu"
     const val BLOCK_CONFIRM = "sender_block_confirm"
-    const val DELETE = "sender_delete"
-    const val DELETE_CONFIRM = "sender_delete_confirm"
     fun rule(rule: SenderRule) = "sender_rule_${rule.name}"
 }
 
@@ -55,15 +52,12 @@ private fun RuleIcon(@DrawableRes icon: Int, @StringRes description: Int) = Icon
     modifier = Modifier.padding(start = Spacing.Sm).size(16.dp),
 )
 
-/** The ⋮ button that pins, mutes or blocks senders, or undoes it for the ones in [active]. Blocking asks first.
- * When [onDelete] is set, the menu ends with a danger-colored delete action labeled [deleteLabel]. */
+/** The ⋮ button that pins, mutes or blocks senders, or undoes it for the ones in [active]. Blocking asks first. */
 @Composable
 fun SenderMenu(
     active: Set<SenderRule>,
     onChange: (SenderRule, Boolean) -> Unit,
     enabled: Boolean = true,
-    onDelete: (() -> Unit)? = null,
-    @StringRes deleteLabel: Int = R.string.sender_delete,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var confirmBlock by remember { mutableStateOf(false) }
@@ -96,19 +90,6 @@ fun SenderMenu(
                     onClick = {
                         expanded = false
                         if (rule == SenderRule.BLOCKED && !on) confirmBlock = true else onChange(rule, !on)
-                    },
-                )
-            }
-            if (onDelete != null) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SenderMenuItem(
-                    label = stringResource(deleteLabel),
-                    icon = R.drawable.ic_delete,
-                    testTag = SenderMenuTestTags.DELETE,
-                    danger = true,
-                    onClick = {
-                        expanded = false
-                        onDelete()
                     },
                 )
             }
@@ -146,10 +127,8 @@ private fun SenderMenuItem(
     label: String,
     @DrawableRes icon: Int,
     testTag: String,
-    danger: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val tint = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -162,12 +141,11 @@ private fun SenderMenuItem(
         Icon(
             painterResource(icon),
             contentDescription = null,
-            tint = tint,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(24.dp),
         )
         Text(
             label,
-            color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(start = Spacing.Md),
         )

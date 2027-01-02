@@ -24,8 +24,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,6 +40,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BadgedBox
@@ -86,9 +85,11 @@ import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.cleanersms.ui.ConnectedChoiceRow
 import com.cleanersms.ui.NewDot
 import com.cleanersms.ui.adaptive.readableWidth
@@ -671,7 +672,6 @@ private val OTP_KEEP_STOPS = listOf(12.hours, 1.days, 7.days, 30.days)
  * while on, the keep durations as chips. OTPs already on the phone are left alone until the user
  * taps the one-time cleanup action, so turning it on never deletes old messages by surprise.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OtpAutoDeleteSection(
     after: Duration,
@@ -725,11 +725,10 @@ private fun OtpAutoDeleteSection(
             exit = shrinkVertically(animationSpec = expandSpec()) + fadeOut(fadeOutSpec),
         ) {
             Column(Modifier.padding(start = Spacing.Lg, end = Spacing.Lg, bottom = Spacing.Lg)) {
-                FlowRow(
+                Row(
                     modifier = Modifier.fillMaxWidth().selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.Sm),
-                    maxItemsInEachRow = 2,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     OTP_KEEP_STOPS.forEach { option ->
                         OtpKeepOption(
@@ -737,6 +736,7 @@ private fun OtpAutoDeleteSection(
                             selected = option == selectedStop,
                             testTag = SettingsTestTags.otpAutoDeleteStop(option.inWholeHours.toInt()),
                             onClick = { onAfterChange(option) },
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
@@ -777,6 +777,7 @@ private fun OtpKeepOption(
     selected: Boolean,
     testTag: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val reducedMotion = rememberReducedMotion()
     val colorSpec = if (reducedMotion) snap<Color>() else quickEffectsSpec()
@@ -792,7 +793,7 @@ private fun OtpKeepOption(
     )
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier
+        modifier = modifier
             .clip(MaterialTheme.shapes.small)
             .background(container)
             .selectable(
@@ -803,10 +804,20 @@ private fun OtpKeepOption(
                 onClick = onClick,
             )
             .heightIn(min = 48.dp)
-            .padding(horizontal = Spacing.Md, vertical = Spacing.Sm)
+            .padding(horizontal = Spacing.Xs, vertical = Spacing.Sm)
             .testTag(testTag),
     ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = content,
+            maxLines = 1,
+            softWrap = false,
+            textAlign = TextAlign.Center,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 12.sp, stepSize = 1.sp),
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

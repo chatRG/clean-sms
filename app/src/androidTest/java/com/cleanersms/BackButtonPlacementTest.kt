@@ -71,7 +71,7 @@ class BackButtonPlacementTest {
     fun inboxSearchUsesTheBottomSearchBox() {
         ActivityScenario.launch<Activity>(Intent(context, MainActivity::class.java)).use {
             // Search opens from the bottom navigation; its field is docked in the bottom search box.
-            composeRule.onNodeWithText("Search").performClick()
+            composeRule.onNodeWithContentDescription("Search").performClick()
             composeRule.waitUntil(5_000) {
                 composeRule.onAllNodesWithTag(MainInboxTestTags.SEARCH_BAR).fetchSemanticsNodes().isNotEmpty()
             }

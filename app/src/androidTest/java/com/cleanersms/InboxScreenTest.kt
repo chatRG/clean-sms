@@ -53,17 +53,20 @@ class InboxScreenTest {
                 )
             }
         }
-        // No top bar outside selection: the tabs and the list lead the screen
+        // The Messages title leads the default page; selection swaps it for the header.
         composeRule.onNodeWithTag(MainInboxTestTags.HEADER).assertDoesNotExist()
+        composeRule.onNodeWithTag(MainInboxTestTags.TITLE).assertIsDisplayed()
         composeRule.onNodeWithTag(MainInboxTestTags.TABS).assertIsDisplayed()
         composeRule.onNodeWithTag(MainInboxTestTags.thread(10)).assertIsDisplayed()
 
         selecting = true
+        composeRule.onNodeWithTag(MainInboxTestTags.TITLE).assertDoesNotExist()
         composeRule.onNodeWithTag(MainInboxTestTags.HEADER).assertIsDisplayed()
         composeRule.onNodeWithText("1 selected").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Exit selection").assertIsDisplayed().performClick()
 
         composeRule.onNodeWithTag(MainInboxTestTags.HEADER).assertDoesNotExist()
+        composeRule.onNodeWithTag(MainInboxTestTags.TITLE).assertIsDisplayed()
         composeRule.onNodeWithTag(MainInboxTestTags.TABS).assertIsDisplayed()
         composeRule.onNodeWithTag(MainInboxTestTags.thread(10)).assertIsDisplayed()
     }
@@ -94,6 +97,8 @@ class InboxScreenTest {
         }
         val empty = composeRule.onNodeWithTag(MainInboxTestTags.EMPTY)
         empty.assertDoesNotExist()
+        // The page title is in place even before the first load finishes.
+        composeRule.onNodeWithTag(MainInboxTestTags.TITLE).assertIsDisplayed()
 
         loaded = true
         composeRule.onNodeWithText("No messages here", substring = true).assertIsDisplayed()
@@ -167,8 +172,8 @@ class InboxScreenTest {
         }
 
         composeRule.onNodeWithTag(MainInboxTestTags.tab(0)).assertIsSelected()
-        // The top app bar is gone, so the tabs lead the screen; their first label starts 20dp in
-        composeRule.onNodeWithText("Messages").assertDoesNotExist()
+        // The Messages title leads the screen; below it the tabs start 20dp in
+        composeRule.onNodeWithTag(MainInboxTestTags.TITLE).assertIsDisplayed().assertTextEquals("Messages")
         assertEquals(20f, composeRule.onNodeWithText("All", useUnmergedTree = true).getBoundsInRoot().left.value, 0.5f)
         composeRule.onNodeWithTag(MainInboxTestTags.message(30)).assertIsDisplayed()
         composeRule.onNodeWithTag(MainInboxTestTags.tabUnread(0), useUnmergedTree = true).assertDoesNotExist()
@@ -266,6 +271,7 @@ class InboxScreenTest {
             }
         }
         // The search field belongs to the bottom bar; search mode here shows only the chip and results.
+        composeRule.onNodeWithTag(MainInboxTestTags.TITLE).assertDoesNotExist()
         composeRule.onNodeWithTag(MainInboxTestTags.SEARCH_INPUT).assertDoesNotExist()
         composeRule.onNodeWithTag(MainInboxTestTags.TABS).assertDoesNotExist()
         composeRule.onNodeWithTag(MainInboxTestTags.UNREAD_CHIP).assertIsDisplayed()

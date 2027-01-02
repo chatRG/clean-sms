@@ -63,6 +63,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -130,6 +131,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick as semanticsOnClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -202,6 +204,7 @@ fun orderPages(defaults: List<InboxPage>, savedKeys: List<String>): List<InboxPa
 
 object MainInboxTestTags {
     const val HEADER = "main_header"
+    const val TITLE = "main_title"
     const val TABS = "main_tabs"
     const val SEARCH = "main_search"
     const val SEARCH_BAR = "main_search_bar"
@@ -342,6 +345,15 @@ fun InboxScreen(
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             } else {
+                Text(
+                    stringResource(R.string.inbox_title),
+                    style = MaterialTheme.typography.headlineMediumEmphasized,
+                    modifier = Modifier
+                        .padding(start = Spacing.Page, end = Spacing.Page, top = Spacing.Lg)
+                        .semantics { heading() }
+                        .testTag(MainInboxTestTags.TITLE),
+                )
+                Spacer(Modifier.height(Spacing.Sm))
                 if (unreadOnly) UnreadFilterChip(unreadOnly, onUnreadOnlyChange)
                 InboxTabs(
                     pages = pages,

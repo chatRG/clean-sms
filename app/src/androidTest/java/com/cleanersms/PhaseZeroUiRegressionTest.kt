@@ -238,7 +238,7 @@ class PhaseZeroUiRegressionTest {
 
             // Search opens from the bottom nav into a bottom search box that replaces the nav pill + FAB;
             // its unread filter sits above the results.
-            composeRule.onNodeWithText("Search").performClick()
+            composeRule.onNodeWithContentDescription("Search").performClick()
             composeRule.waitUntil(5_000) {
                 composeRule.onAllNodesWithTag(MainInboxTestTags.SEARCH_BAR).fetchSemanticsNodes().isNotEmpty()
             }
@@ -260,7 +260,8 @@ class PhaseZeroUiRegressionTest {
             composeRule.onNodeWithTag(MainInboxTestTags.TABS).assertIsDisplayed()
             composeRule.onNodeWithTag(MainInboxTestTags.FAB).assertIsDisplayed()
             composeRule.onNodeWithTag(MainInboxTestTags.UNREAD_CHIP).assertIsDisplayed()
-            composeRule.onNodeWithText("Messages").assertIsDisplayed()
+            composeRule.onNodeWithTag(MainInboxTestTags.TITLE).assertIsDisplayed()
+            composeRule.onNodeWithContentDescription("Messages").assertIsDisplayed()
         }
 
         val intent = Intent(context, ThreadDetailActivity::class.java).apply {

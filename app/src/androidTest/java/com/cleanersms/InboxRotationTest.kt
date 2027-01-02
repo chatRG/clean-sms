@@ -66,7 +66,7 @@ class InboxRotationTest {
     fun selectedTabAndUnreadFilterSurviveRecreation() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             composeRule.onNodeWithText("Personal").performClick()
-            composeRule.onNodeWithText("Search").performClick()
+            composeRule.onNodeWithContentDescription("Search").performClick()
             composeRule.onNodeWithTag(MainInboxTestTags.UNREAD_CHIP).assertIsDisplayed().performClick()
 
             scenario.recreate()
@@ -81,7 +81,7 @@ class InboxRotationTest {
                 composeRule.onAllNodesWithTag(MainInboxTestTags.SEARCH_BAR).fetchSemanticsNodes().isEmpty()
             }
             composeRule.onNodeWithTag(MainInboxTestTags.tab(1)).assertIsSelected()
-            composeRule.onNodeWithText("Messages").assertIsDisplayed()
+            composeRule.onNodeWithContentDescription("Messages").assertIsDisplayed()
             composeRule.onNodeWithTag(MainInboxTestTags.UNREAD_CHIP).assertIsDisplayed()
         }
     }
@@ -89,7 +89,7 @@ class InboxRotationTest {
     @Test
     fun searchQuerySurvivesRecreation() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            composeRule.onNodeWithText("Search").performClick()
+            composeRule.onNodeWithContentDescription("Search").performClick()
             composeRule.waitUntil(5_000) {
                 composeRule.onAllNodesWithTag(MainInboxTestTags.SEARCH_INPUT).fetchSemanticsNodes().isNotEmpty()
             }
@@ -105,7 +105,7 @@ class InboxRotationTest {
     @Test
     fun backClosesTheBottomSearchBar() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            composeRule.onNodeWithText("Search").performClick()
+            composeRule.onNodeWithContentDescription("Search").performClick()
             composeRule.waitUntil(5_000) {
                 composeRule.onAllNodesWithTag(MainInboxTestTags.SEARCH_BAR).fetchSemanticsNodes().isNotEmpty()
             }
@@ -115,7 +115,7 @@ class InboxRotationTest {
                 composeRule.onAllNodesWithTag(MainInboxTestTags.SEARCH_BAR).fetchSemanticsNodes().isEmpty()
             }
             composeRule.onNodeWithTag(MainInboxTestTags.tab(0)).assertIsSelected()
-            composeRule.onNodeWithText("Messages").assertIsDisplayed()
+            composeRule.onNodeWithContentDescription("Messages").assertIsDisplayed()
         }
     }
 

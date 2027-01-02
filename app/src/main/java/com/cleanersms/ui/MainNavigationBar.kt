@@ -2,21 +2,18 @@ package com.cleanersms.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
@@ -38,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -51,19 +47,16 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.cleanersms.R
-import kotlin.math.roundToInt
 
 enum class MainTab { MESSAGES, REMINDERS }
 
 /**
  * M3 Expressive floating navigation pill: a compact, content-hugging capsule with a soft shadow.
- * Every destination stacks its icon over its label and has a fixed size per label (whichever weight
- * it is drawn in), while one shared capsule slides between the selected items. Search / Settings
- * live here instead of a top app bar.
+ * Every destination is an equal 48dp icon-only slot (its label stays available to accessibility
+ * services), while one shared capsule slides between the selected items. Search / Settings live
+ * here instead of a top app bar.
  */
 @Composable
 fun MainNavigationBar(
@@ -224,14 +217,10 @@ private fun NavPillItem(
         animationSpec = if (reducedMotion) snap<Color>() else quickEffectsSpec(),
         label = "navItemContent",
     )
-    val weight by animateFloatAsState(
-        targetValue = if (selected) 600f else 500f,
-        animationSpec = if (reducedMotion) snap<Float>() else quickEffectsSpec<Float>(),
-        label = "navItemWeight",
-    )
     CompositionLocalProvider(LocalContentColor provides content) {
-        Column(
+        Box(
             modifier = Modifier
+                .size(48.dp)
                 .clip(CircleShape)
                 .selectable(
                     selected = selected,
@@ -244,43 +233,25 @@ private fun NavPillItem(
                 .onGloballyPositioned { coordinates ->
                     val rect = coordinates.boundsInParent()
                     if (rect.width > 0f && rect.height > 0f) onMeasured(rect)
-                }
-                .padding(horizontal = 7.dp, vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                },
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painterResource(iconRes),
-                contentDescription = null,
-                modifier = Modifier.height(22.dp),
+                contentDescription = label,
+                modifier = Modifier.size(22.dp),
             )
-            Spacer(Modifier.height(2.dp))
-            Box(contentAlignment = Alignment.Center) {
-                // Reserve the bolder label's width so the item never changes size as the weight eases in.
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    modifier = Modifier.clearAndSetSemantics { }.alpha(0f),
-                )
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight(weight.roundToInt()),
-                    maxLines = 1,
-                )
-            }
         }
     }
 }
 
-/** The compose action, floating beside the navigation pill as its own circular button. */
+/** The compose action, floating beside the navigation pill as its own squircle button. */
 @Composable
 fun ComposeFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
     FloatingActionButton(
         onClick = onClick,
         modifier = modifier.size(56.dp),
-        shape = CircleShape,
+        shape = RoundedCornerShape(percent = 36),
         containerColor = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
         elevation = FloatingActionButtonDefaults.elevation(

@@ -538,13 +538,16 @@ private fun SettingsVersionRow(versionName: String) {
 private fun Releases(currentVersion: String) {
     val resources = LocalContext.current.resources
     val releases = remember {
-        resources.obtainTypedArray(R.array.whats_new).use { versions ->
+        val versions = resources.obtainTypedArray(R.array.whats_new)
+        try {
             (0 until versions.length()).map { resources.getStringArray(versions.getResourceId(it, 0)) }
+        } finally {
+            versions.recycle()
         }.filter { it.size > 1 } // the upcoming release stays out until it has notes
     }
-    val open = remember {
-        mutableStateListOf(releases.firstOrNull { it.first() == currentVersion }?.first() ?: releases.first().first())
-    }
+    val latest = releases.firstOrNull { it.firstOrNull() == currentVersion } ?: releases.firstOrNull()
+    if (latest == null) return
+    val open = remember(latest) { mutableStateListOf(latest.first()) }
     val reducedMotion = rememberReducedMotion()
     val expandSpec = { if (reducedMotion) snap<IntSize>() else snappySpatialSpec<IntSize>() }
     val fadeInSpec = if (reducedMotion) snap<Float>() else snappyEffectsSpec()

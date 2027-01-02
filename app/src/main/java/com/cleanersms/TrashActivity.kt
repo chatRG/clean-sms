@@ -30,6 +30,7 @@ import com.cleanersms.ui.trash.TrashItem
 import com.cleanersms.ui.trash.TrashScreen
 import com.cleanersms.ui.useSlideTransitions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -76,13 +77,14 @@ class TrashActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        trash.reload()
+        if (trash.items == null) trash.reload()
     }
 }
 
 class TrashViewModel(private val app: Application) : AndroidViewModel(app) {
     /** Null until loaded. */
     var items by mutableStateOf<List<TrashItem>?>(null); private set
+    private var loadJob: Job? = null
 
     var opened by mutableStateOf<OpenedTrash?>(null)
 
@@ -101,16 +103,23 @@ class TrashViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun reload() {
-        viewModelScope.launch { items = withContext(Dispatchers.IO) { load() } }
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            val loaded = withContext(Dispatchers.IO) { load() }
+            items = loaded
+        }
     }
 
     fun restore(ids: Set<Long>) {
+        val removed = items?.filter { it.entry.id in ids }.orEmpty()
+        val expected = removed.sumOf { it.entry.count }
         opened = null
         items = items?.filterNot { it.entry.id in ids }
         viewModelScope.launch {
             val restored = withContext(Dispatchers.IO) { Trash.restore(app, ids) }
             message = if (restored > 0) R.string.trash_restored else R.string.trash_restore_failed
-            reload()
+            // Only put the rows back / refresh when the restore was refused or partial
+            if (restored != expected) reload()
         }
     }
 
@@ -119,7 +128,6 @@ class TrashViewModel(private val app: Application) : AndroidViewModel(app) {
         items = items?.filterNot { it.entry.id in ids }
         viewModelScope.launch {
             withContext(Dispatchers.IO) { Trash.deleteForever(app, ids) }
-            reload()
         }
     }
 

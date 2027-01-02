@@ -7,8 +7,13 @@ package com.cleanersms
 object SpamDetector {
     private val operatorSpamPrefix = Regex("""^(?:Airtel\s+Warning|Jio\s+Alert)\s*:\s*SPAM\b\s*[|:\-]?\s*""", RegexOption.IGNORE_CASE)
 
-    fun isSpam(messageBody: String?): Boolean =
-        !messageBody.isNullOrBlank() && operatorSpamPrefix.containsMatchIn(messageBody.trim())
+    fun isSpam(messageBody: String?): Boolean {
+        if (messageBody.isNullOrBlank()) return false
+        val trimmed = messageBody.trim()
+        // Cheap prefix gate: the anchored regex only ever matches these two operator labels.
+        if (!trimmed.startsWith("Airtel", ignoreCase = true) && !trimmed.startsWith("Jio", ignoreCase = true)) return false
+        return operatorSpamPrefix.containsMatchIn(trimmed)
+    }
 
     /** Body without the operator's label. */
     fun getCleanBody(messageBody: String?): String {

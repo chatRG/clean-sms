@@ -77,21 +77,52 @@ object Trash {
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
     }.also { helper = it }).writableDatabase
 
+    /** What one move took out of the SMS store: the message ids, and the trash entries that now hold them. */
+    data class MoveResult(val messageIds: Set<Long>, val entryIds: Set<Long>)
+
     /** Moves whole conversations, one entry each. Returns the ids of the messages that left the phone's SMS store. */
     fun moveConversations(context: Context, conversations: Collection<Collection<Long>>): Set<Long> =
-        conversations.flatMapTo(HashSet()) { move(context, "${Telephony.Sms.THREAD_ID} IN (${it.joinToString(",")})", asConversation = true) }
+        moveConversationsDetailed(context, conversations).messageIds
+
+    /** [moveConversations], also telling which trash entries hold the moved messages (for Undo). */
+    fun moveConversationsDetailed(context: Context, conversations: Collection<Collection<Long>>): MoveResult {
+        val messages = HashSet<Long>()
+        val entries = HashSet<Long>()
+        conversations.forEach { ids ->
+            move(context, "${Telephony.Sms.THREAD_ID} IN (${ids.joinToString(",")})", asConversation = true)?.let { moved ->
+                messages += moved.first
+                entries += moved.second
+            }
+        }
+        return MoveResult(messages, entries)
+    }
 
     /** Moves single messages, one entry each. Returns the ids of those that left the phone's SMS store. */
     fun moveMessages(context: Context, messageIds: Collection<Long>): Set<Long> =
-        messageIds.chunked(BATCH).flatMapTo(HashSet()) { move(context, "${Telephony.Sms._ID} IN (${it.joinToString(",")})", asConversation = false) }
+        moveMessagesDetailed(context, messageIds).messageIds
 
-    private fun move(context: Context, selection: String, asConversation: Boolean): Set<Long> {
-        if (!DefaultSmsHelper.isDefaultSmsApp(context)) return emptySet() // Android would ignore the delete
+    /** [moveMessages], also telling which trash entries hold the moved messages (for Undo). */
+    fun moveMessagesDetailed(context: Context, messageIds: Collection<Long>): MoveResult {
+        val messages = HashSet<Long>()
+        val entries = HashSet<Long>()
+        messageIds.chunked(BATCH).forEach { chunk ->
+            move(context, "${Telephony.Sms._ID} IN (${chunk.joinToString(",")})", asConversation = false)?.let { moved ->
+                messages += moved.first
+                entries += moved.second
+            }
+        }
+        return MoveResult(messages, entries)
+    }
+
+    /** Pair of moved message ids and the trash entry ids holding them, or null when nothing could move. */
+    private fun move(context: Context, selection: String, asConversation: Boolean): Pair<Set<Long>, Set<Long>>? {
+        if (!DefaultSmsHelper.isDefaultSmsApp(context)) return null // Android would ignore the delete
         return try {
             val db = db(context)
             val starred = StarredMessages.ids(context)
             val threads = HashMap<Long, MutableList<Long>>() // thread to its message ids
             val rows = HashMap<Long, Long>() // message id to trash row
+            val entryByMessage = HashMap<Long, Long>() // message id to its trash entry
             db.transaction {
                 var entry = DatabaseUtils.longForQuery(db, "SELECT IFNULL(MAX($ENTRY), 0) FROM $TABLE", null) + 1
                 val now = System.currentTimeMillis()
@@ -111,6 +142,7 @@ object Trash {
                             put(STARRED, if (id in starred) 1 else 0)
                         }
                         rows[id] = db.insertOrThrow(TABLE, null, values)
+                        entryByMessage[id] = entry
                         threads.getOrPut(c.getLong(threadIndex)) { mutableListOf() } += id
                         if (!asConversation) entry++
                     }
@@ -131,16 +163,17 @@ object Trash {
                 rows.keys.removeAll(left)
                 StarredMessages.remove(context, rows.keys)
             }
-            rows.keys
+            val entryIds = rows.keys.mapNotNullTo(HashSet()) { entryByMessage[it] }
+            rows.keys.toSet() to entryIds
         } catch (e: SecurityException) {
             Log.w(TAG, "Couldn't move to trash: ${e.javaClass.simpleName}")
-            emptySet()
+            null
         } catch (e: IllegalArgumentException) {
             Log.w(TAG, "Couldn't move to trash: ${e.javaClass.simpleName}")
-            emptySet()
+            null
         } catch (e: SQLiteException) {
             Log.w(TAG, "Couldn't move to trash: ${e.javaClass.simpleName}")
-            emptySet()
+            null
         }
     }
 

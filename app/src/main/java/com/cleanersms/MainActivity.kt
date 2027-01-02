@@ -92,6 +92,8 @@ class MainActivity : AppCompatActivity() {
     private var isForeground = false
     /** SMS changed while this screen was covered (another screen, another app): reload once on return. */
     private var smsDirty = false
+    /** Reminders changed while another tab was showing (or while covered), so reload once on return. */
+    private var remindersDirty = false
     private var observerReloadScheduled = false
     private var lastShowSenderLogos = true
     private var lastGroupSenders = false
@@ -102,7 +104,12 @@ class MainActivity : AppCompatActivity() {
             return@Runnable
         }
         inbox.reload()
-        if (mainTab == MainTab.REMINDERS) reminders.reload()
+        if (mainTab == MainTab.REMINDERS) {
+            reminders.reload()
+            remindersDirty = false
+        } else {
+            remindersDirty = true
+        }
     }
     // Reload while visible when SMS change (incoming, other apps, our own writes); debounced.
     private val smsObserver = object : ContentObserver(observerHandler) {
@@ -198,11 +205,19 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (hasReadPermission()) {
+            val reloadNeededForSms = smsDirty
             val reloadNeeded = applyInboxPreferences(forceReload = smsDirty)
             if (reloadNeeded) {
                 smsDirty = false
                 inbox.reload()
-                if (mainTab == MainTab.REMINDERS) reminders.reload()
+                if (reloadNeededForSms) {
+                    if (mainTab == MainTab.REMINDERS) {
+                        reminders.reload()
+                        remindersDirty = false
+                    } else {
+                        remindersDirty = true
+                    }
+                }
             }
             inbox.syncRulesIfChanged()
         }
@@ -211,8 +226,8 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Settings changes that the inbox shows. Turning sender logos on or off only remaps the avatars
-     * already in memory; grouping changes which messages belong to a row, so only that (or a
-     * pending provider change) needs a reload. Returns whether a reload was started.
+     * already in memory, and grouping regroups the exact-thread rows already in memory; only a
+     * pending provider change (or both at once) needs a reload. Returns whether a reload was started.
      */
     private fun applyInboxPreferences(forceReload: Boolean): Boolean {
         val logos = AppSettings.getShowSenderLogos(this)
@@ -221,7 +236,9 @@ class MainActivity : AppCompatActivity() {
         val logosChanged = logos != lastShowSenderLogos
         lastShowSenderLogos = logos
         lastGroupSenders = grouped
-        if (forceReload || groupingChanged) return true
+        if (forceReload) return true
+        if (groupingChanged && logosChanged) return true
+        if (groupingChanged) inbox.applyGroupSenders(grouped)
         if (logosChanged) inbox.applyShowSenderLogos(logos)
         return false
     }
@@ -543,14 +560,23 @@ class MainActivity : AppCompatActivity() {
         if (tab == mainTab) {
             when (tab) {
                 MainTab.MESSAGES -> inbox.selectPage(inbox.selectedPageIndex)
-                MainTab.REMINDERS -> if (hasReadPermission()) reminders.reload()
+                MainTab.REMINDERS -> reloadRemindersIfNeeded()
             }
             return
         }
         mainTab = tab
         when (tab) {
-            MainTab.REMINDERS -> if (hasReadPermission()) reminders.reload()
+            MainTab.REMINDERS -> reloadRemindersIfNeeded()
             MainTab.MESSAGES -> Unit
+        }
+    }
+
+    /** Reminders only refresh when never loaded or when SMS changed since: switching tabs is instant. */
+    private fun reloadRemindersIfNeeded() {
+        if (!hasReadPermission()) return
+        if (remindersDirty || reminders.reminders == null) {
+            reminders.reload()
+            remindersDirty = false
         }
     }
 

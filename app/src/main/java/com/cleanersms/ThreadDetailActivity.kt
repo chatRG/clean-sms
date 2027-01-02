@@ -341,7 +341,13 @@ class ThreadDetailActivity : AppCompatActivity() {
                 return@launch
             }
             starredIds = starredIds - deleted
-            if (allMessages && deleted.size == before.size) finish() else loadMessages()
+            if (allMessages && deleted.size == before.size) {
+                finish()
+            } else {
+                // Reconcile in memory: anything the provider didn't actually remove goes back, no thread reload.
+                val survivors = toDelete.filter { it.id !in deleted }
+                if (survivors.isNotEmpty()) messages = (messages + survivors).sortedBy { it.date }
+            }
         }
     }
 

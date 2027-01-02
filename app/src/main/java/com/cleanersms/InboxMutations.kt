@@ -89,6 +89,75 @@ internal object InboxMutations {
         )
     }
 
+    /**
+     * Groups or ungroups the exact-thread rows already in memory, as a fresh reload would: rules are
+     * re-read for every sender (they widen while grouped), blocked rows leave, pinned groups sort
+     * first and message lists pick up the shown row's contact/category. Returns null when the blocked
+     * set would change, because a hidden conversation coming back needs the provider.
+     */
+    fun regroup(
+        snapshot: Snapshot,
+        baseThreads: List<ThreadItem>,
+        grouped: Boolean,
+        rulesOf: (String) -> Set<SenderRule>,
+    ): Snapshot? {
+        val ruled = baseThreads.map { it.copy(rules = rulesOf(it.nameOrAddress)) }
+        val blockedIds = HashSet<Long>()
+        ruled.forEach { row ->
+            if (SenderRule.BLOCKED in row.rules) {
+                blockedIds += row.threadId
+                blockedIds += row.threadIds
+            }
+        }
+        if (blockedIds != snapshot.blockedThreadIds) return null
+        val visible = ruled.filterNot { SenderRule.BLOCKED in it.rules }
+        val rows = (if (grouped) groupBySender(visible) else visible)
+            .sortedByDescending { SenderRule.PINNED in it.rules }
+        val refreshedAll = snapshot.allTabMessages?.let { refreshThreadInfo(it, rows) }
+        return Snapshot(
+            threads = rows,
+            otpMessages = snapshot.otpMessages,
+            allTabItems = refreshedAll ?: refreshThreadInfo(snapshot.allTabItems, rows),
+            allTabMessages = refreshedAll,
+            starredItems = refreshThreadInfo(snapshot.starredItems, rows),
+            blockedThreadIds = snapshot.blockedThreadIds,
+        )
+    }
+
+    /** Points message-shaped rows at the contact and category of the thread row that now shows them. */
+    fun refreshThreadInfo(items: List<SearchResultItem>, threads: List<ThreadItem>): List<SearchResultItem> {
+        if (items.isEmpty()) return items
+        val byThread = HashMap<Long, ThreadItem>()
+        threads.forEach { thread ->
+            thread.threadIds.forEach { byThread[it] = thread }
+            byThread[thread.threadId] = thread
+        }
+        return items.map { item ->
+            val thread = byThread[item.threadId] ?: return@map item
+            if (thread.contactName == item.senderDisplay &&
+                thread.contactPhotoUri == item.contactPhotoUri &&
+                thread.contactLookupUri == item.contactLookupUri &&
+                thread.category == item.category
+            ) {
+                item
+            } else {
+                item.copy(
+                    senderDisplay = thread.contactName,
+                    contactPhotoUri = thread.contactPhotoUri,
+                    contactLookupUri = thread.contactLookupUri,
+                    category = thread.category,
+                )
+            }
+        }
+    }
+
+    /** Recomputes the bundled-brand avatar of exact-thread rows (the ungrouped backing list). */
+    fun applyShowSenderLogosToThreads(threads: List<ThreadItem>, enabled: Boolean, logoUri: (String) -> String?): List<ThreadItem> =
+        threads.map { thread ->
+            val photo = photoForThread(thread, enabled, logoUri)
+            if (photo == thread.contactPhotoUri) thread else thread.copy(contactPhotoUri = photo)
+        }
+
     /** Recomputes the bundled-brand avatar of every row without contacts, e.g. when the Settings switch flips. */
     fun applyShowSenderLogos(snapshot: Snapshot, enabled: Boolean, logoUri: (String) -> String?): Snapshot {
         val photosByThread = HashMap<Long, String?>()
@@ -177,6 +246,61 @@ internal object InboxMutations {
             allTabMessages = snapshot.allTabMessages?.map { if (unreadHit(it.threadId, it.messageId)) it.copy(isUnread = true) else it },
             starredItems = snapshot.starredItems.map { if (unreadHit(it.threadId, it.messageId)) it.copy(isUnread = true) else it },
             blockedThreadIds = snapshot.blockedThreadIds,
+        )
+    }
+
+    /**
+     * Puts the conversations and messages a delete removed back into the layers that are showing now,
+     * merging instead of replacing so anything that changed since (a reload, a new message) is kept.
+     */
+    fun restoreDeleted(
+        current: Snapshot,
+        before: Snapshot,
+        threadIds: Set<Long>,
+        messageIds: Set<Long>,
+    ): Snapshot {
+        fun threadDeleted(thread: ThreadItem) = thread.threadId in threadIds || thread.threadIds.any { it in threadIds }
+        fun messageDeleted(threadId: Long, messageId: Long) = threadId in threadIds || messageId in messageIds
+        fun mergeMessages(now: List<SearchResultItem>, restored: List<SearchResultItem>): List<SearchResultItem> {
+            val have = now.mapTo(HashSet()) { it.messageId }
+            val missing = restored.filter { it.messageId !in have }
+            return if (missing.isEmpty()) now else (now + missing).sortedByDescending { it.date }
+        }
+        fun mergeOtp(now: List<OtpMessageItem>, restored: List<OtpMessageItem>): List<OtpMessageItem> {
+            val have = now.mapTo(HashSet()) { it.messageId }
+            val missing = restored.filter { it.messageId !in have }
+            return if (missing.isEmpty()) now else (now + missing).sortedByDescending { it.date }
+        }
+        val existingThreadIds = HashSet<Long>()
+        val existingAddresses = HashSet<String>()
+        current.threads.forEach { row ->
+            existingThreadIds += row.threadId
+            existingThreadIds += row.threadIds
+            existingAddresses += row.nameOrAddress
+            existingAddresses += row.addresses
+        }
+        val missingThreads = before.threads.filter(::threadDeleted).filter { row ->
+            (row.threadId !in existingThreadIds) &&
+                row.threadIds.none { it in existingThreadIds } &&
+                row.nameOrAddress !in existingAddresses &&
+                row.addresses.none { it in existingAddresses }
+        }
+        val threads = if (missingThreads.isEmpty()) current.threads else {
+            (current.threads + missingThreads).sortedWith(
+                compareByDescending<ThreadItem> { SenderRule.PINNED in it.rules }.thenByDescending { it.date },
+            )
+        }
+        val nowAll = current.allTabMessages
+        val beforeAll = before.allTabMessages
+        return Snapshot(
+            threads = threads,
+            otpMessages = mergeOtp(current.otpMessages, before.otpMessages.filter { messageDeleted(it.threadId, it.messageId) }),
+            allTabItems = mergeMessages(current.allTabItems, before.allTabItems.filter { messageDeleted(it.threadId, it.messageId) }),
+            allTabMessages = if (nowAll != null) {
+                mergeMessages(nowAll, beforeAll.orEmpty().filter { messageDeleted(it.threadId, it.messageId) })
+            } else null,
+            starredItems = mergeMessages(current.starredItems, before.starredItems.filter { messageDeleted(it.threadId, it.messageId) }),
+            blockedThreadIds = current.blockedThreadIds,
         )
     }
 

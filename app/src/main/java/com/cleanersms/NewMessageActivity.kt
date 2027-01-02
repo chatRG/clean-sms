@@ -19,9 +19,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,7 +64,8 @@ class NewMessageActivity : AppCompatActivity() {
         handleIncomingIntent(restoreBody = savedInstanceState == null)
 
         setContent {
-            val suggestions = filterContacts(recipientQuery)
+            // Derived from the contacts/query/selection state instead of re-filtering on every keystroke.
+            val suggestions by remember { derivedStateOf { filterContacts(recipientQuery) } }
             CleanSmsTheme {
                 Box(Modifier.fillMaxSize()) {
                     NewMessageScreen(

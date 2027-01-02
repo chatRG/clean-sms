@@ -223,8 +223,8 @@ private fun MessagesIcon(selected: MainTab) {
 
 /** Translucent "glass" fill shared by the floating bottom controls. */
 @Composable
-fun glassSurfaceColor(): Color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.78f)
+fun glassSurfaceColor(): Color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.68f)
 
 /** Thin light-catching rim that sells the glass edge without a hard outline. */
 @Composable
-fun glassBorderColor(): Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+fun glassBorderColor(): Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)

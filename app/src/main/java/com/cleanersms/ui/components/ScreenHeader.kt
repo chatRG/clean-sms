@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,23 +31,21 @@ fun ScreenHeader(
     onBack: (() -> Unit)? = null,
     onBackContentDescription: String? = null,
     subtitle: String? = null,
-    showDivider: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Surface(modifier) {
-        Column {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 64.dp)
-                    .padding(
-                        start = if (onBack != null) Spacing.Xs else Spacing.Page,
-                        end = Spacing.Md,
-                        top = Spacing.Sm,
-                        bottom = Spacing.Sm,
-                    ),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .padding(
+                    start = if (onBack != null) Spacing.Xs else Spacing.Page,
+                    end = Spacing.Md,
+                    top = Spacing.Sm,
+                    bottom = Spacing.Sm,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
                 if (onBack != null) {
                     AppIconButton(
                         onClick = onBack,
@@ -78,9 +75,7 @@ fun ScreenHeader(
                         )
                     }
                 }
-                actions()
-            }
-            if (showDivider) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            actions()
         }
     }
 }

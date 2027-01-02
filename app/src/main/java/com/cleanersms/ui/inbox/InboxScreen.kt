@@ -343,7 +343,6 @@ fun InboxScreen(
                     onPageSelected = onPageSelected,
                     onReorder = onReorderPages,
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             } else {
                 Text(
                     stringResource(R.string.inbox_title),
@@ -366,7 +365,6 @@ fun InboxScreen(
                     onPageSelected = onPageSelected,
                     onReorder = onReorderPages,
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
 
             val noticeVisible = groupNotice && !selectionMode

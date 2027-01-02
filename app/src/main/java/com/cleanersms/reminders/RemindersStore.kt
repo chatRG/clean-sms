@@ -6,6 +6,7 @@ import android.provider.Telephony
 import android.util.Log
 import android.content.Intent
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -131,10 +132,14 @@ object RemindersStore {
         private set
     var doneIds by mutableStateOf<Set<String>>(emptySet())
         private set
+    /** Goes up on every refresh, so the shell can bring a hidden bar back when the list reloads. */
+    var reloadCount by mutableIntStateOf(0)
+        private set
     private var doneLoaded = false
     private val lock = Mutex()
 
     suspend fun refresh(context: Context) = lock.withLock {
+        reloadCount++
         val app = context.applicationContext
         if (!doneLoaded) {
             doneIds = withContext(Dispatchers.IO) { ReminderDone.read(app) }
@@ -161,6 +166,7 @@ class RemindersViewModel(application: Application) : AndroidViewModel(applicatio
     val reminders: List<Reminder>? get() = RemindersStore.reminders
     val doneIds: Set<String> get() = RemindersStore.doneIds
     val loadFailed: Boolean get() = RemindersStore.loadFailed
+    val reloadCount: Int get() = RemindersStore.reloadCount
 
     fun reload() {
         viewModelScope.launch { RemindersStore.refresh(getApplication()) }

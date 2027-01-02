@@ -1,7 +1,9 @@
 package com.cleanersms.ui.reminders
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -64,8 +66,12 @@ import com.cleanersms.R
 import com.cleanersms.reminders.Reminder
 import com.cleanersms.reminders.ReminderKind
 import com.cleanersms.ui.EmptyState
+import com.cleanersms.ui.quickEffectsSpec
 import com.cleanersms.ui.rememberLocale
+import com.cleanersms.ui.rememberReducedMotion
 import com.cleanersms.ui.rowClickable
+import com.cleanersms.ui.snappyEffectsSpec
+import com.cleanersms.ui.snappySpatialSpec
 import com.cleanersms.ui.theme.Spacing
 import com.cleanersms.ui.theme.tabular
 import java.text.NumberFormat
@@ -114,6 +120,7 @@ private fun formatRupees(paise: Long): String = synchronized(rupees) {
  * Reminders tab: important dates found in messages, with a date strip over a timeline grouped by day.
  * Upcoming reminders can be marked done (kept on this phone) and opened back in their conversation.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RemindersScreen(
     reminders: List<Reminder>?,
@@ -225,15 +232,23 @@ fun RemindersScreen(
                             verticalArrangement = Arrangement.spacedBy(Spacing.Md),
                         ) {
                             itemsIndexed(dates, key = { _, date -> "date-$date" }) { _, date ->
-                                DateGroup(
-                                    date = date,
-                                    today = today,
-                                    locale = locale,
-                                    doneIds = doneIds,
-                                    items = groupsByDate.getValue(date),
-                                    onToggleDone = onToggleDone,
-                                    onOpenReminder = onOpenReminder,
-                                )
+                                Column(
+                                    Modifier.animateItem(
+                                        fadeInSpec = snappyEffectsSpec(),
+                                        placementSpec = snappySpatialSpec(),
+                                        fadeOutSpec = quickEffectsSpec(),
+                                    )
+                                ) {
+                                    DateGroup(
+                                        date = date,
+                                        today = today,
+                                        locale = locale,
+                                        doneIds = doneIds,
+                                        items = groupsByDate.getValue(date),
+                                        onToggleDone = onToggleDone,
+                                        onOpenReminder = onOpenReminder,
+                                    )
+                                }
                             }
                         }
                     }
@@ -304,14 +319,16 @@ private fun DayChip(
     locale: Locale,
     onSelect: (LocalDate) -> Unit,
 ) {
+    val reducedMotion = rememberReducedMotion()
+    val colorSpec = if (reducedMotion) snap<Color>() else quickEffectsSpec()
     val background by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        animationSpec = colorSpec,
         label = "dayChipBackground",
     )
     val foreground by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        animationSpec = colorSpec,
         label = "dayChipForeground",
     )
     val weekday = date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
@@ -453,13 +470,43 @@ private fun ReminderCard(
     val openLabel = stringResource(R.string.reminders_open_content_description, reminder.title)
     val shape = MaterialTheme.shapes.medium
     val (container, content, icon) = reminderVisuals(reminder.kind)
-    val tileColor = if (done) MaterialTheme.colorScheme.surfaceContainerHigh else container
-    val tileContent = if (done) MaterialTheme.colorScheme.onSurfaceVariant else content
-    val ink = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+    val reducedMotion = rememberReducedMotion()
+    val colorSpec = if (reducedMotion) snap<Color>() else quickEffectsSpec()
+    // Done cards step down to a quieter surface; everything eases so the toggle never snaps.
+    val containerColor by animateColorAsState(
+        targetValue = if (done) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerLowest,
+        animationSpec = colorSpec,
+        label = "reminderCardContainer",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (done) 0.3f else 0.55f),
+        animationSpec = colorSpec,
+        label = "reminderCardBorder",
+    )
+    val tileColor by animateColorAsState(
+        targetValue = if (done) MaterialTheme.colorScheme.surfaceContainerHigh else container,
+        animationSpec = colorSpec,
+        label = "reminderTile",
+    )
+    val tileContent by animateColorAsState(
+        targetValue = if (done) MaterialTheme.colorScheme.onSurfaceVariant else content,
+        animationSpec = colorSpec,
+        label = "reminderTileContent",
+    )
+    val ink by animateColorAsState(
+        targetValue = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+        animationSpec = colorSpec,
+        label = "reminderInk",
+    )
+    val detailColor by animateColorAsState(
+        targetValue = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (done) 0.75f else 1f),
+        animationSpec = colorSpec,
+        label = "reminderDetail",
+    )
     Surface(
         shape = shape,
-        color = if (done) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (done) 0.3f else 0.55f)),
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
@@ -503,7 +550,7 @@ private fun ReminderCard(
                     Text(
                         reminder.detail,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (done) 0.75f else 1f),
+                        color = detailColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

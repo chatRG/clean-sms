@@ -38,6 +38,18 @@ fun <T> quickEffectsSpec(): SpringSpec<T> = spring(dampingRatio = 1f, stiffness 
 /** Short fades, slides, scroll glides and one-shot progress: ~140ms eased, no bounce. */
 fun <T> snappyEffectsSpec(): TweenSpec<T> = tween(durationMillis = 140, easing = FastOutSlowInEasing)
 
+/**
+ * The nav pill's shared selection indicator sliding between items: a tight spring with a hint of
+ * settle (~160ms), so the capsule lands on the new item without looking like a bounce.
+ */
+fun <T> pillSpatialSpec(): SpringSpec<T> = spring(dampingRatio = 0.82f, stiffness = 1200f)
+
+/**
+ * Larger moves that should stay calm and readable: page/tab switches and the floating bar sliding
+ * out for a scroll. ~200ms eased, no bounce and no overshoot.
+ */
+fun <T> pageEffectsSpec(): TweenSpec<T> = tween(durationMillis = 200, easing = FastOutSlowInEasing)
+
 /** True when the user has turned system animations off (developer options / accessibility). */
 @Composable
 fun rememberReducedMotion(): Boolean {

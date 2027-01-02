@@ -10,8 +10,13 @@ import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -62,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -83,8 +89,12 @@ import com.cleanersms.ui.components.AppIconButton
 import com.cleanersms.ui.components.BulletList
 import com.cleanersms.ui.components.ScreenHeader
 import com.cleanersms.ui.legal.LegalDocument
+import com.cleanersms.ui.quickEffectsSpec
+import com.cleanersms.ui.rememberReducedMotion
 import com.cleanersms.ui.rowClickable
 import com.cleanersms.ui.settings.BackupSection
+import com.cleanersms.ui.snappyEffectsSpec
+import com.cleanersms.ui.snappySpatialSpec
 import com.cleanersms.ui.theme.CleanSmsTheme
 import com.cleanersms.ui.theme.Spacing
 import com.cleanersms.ui.useSlideTransitions
@@ -524,10 +534,19 @@ private fun Releases(currentVersion: String) {
     val open = remember {
         mutableStateListOf(releases.firstOrNull { it.first() == currentVersion }?.first() ?: releases.first().first())
     }
+    val reducedMotion = rememberReducedMotion()
+    val expandSpec = { if (reducedMotion) snap<IntSize>() else snappySpatialSpec<IntSize>() }
+    val fadeInSpec = if (reducedMotion) snap<Float>() else snappyEffectsSpec()
+    val fadeOutSpec = if (reducedMotion) snap<Float>() else quickEffectsSpec()
     Column(Modifier.verticalScroll(rememberScrollState())) {
         releases.forEachIndexed { index, release ->
             val version = release.first()
             val expanded = version in open
+            val chevronTurn by animateFloatAsState(
+                targetValue = if (expanded) 180f else 0f,
+                animationSpec = if (reducedMotion) snap() else snappySpatialSpec(),
+                label = "releaseChevron",
+            )
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -546,13 +565,13 @@ private fun Releases(currentVersion: String) {
                     painterResource(R.drawable.ic_expand_more),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.rotate(if (expanded) 180f else 0f),
+                    modifier = Modifier.rotate(chevronTurn),
                 )
             }
             AnimatedVisibility(
                 visible = expanded,
-                enter = expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()),
-                exit = shrinkVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<IntSize>()),
+                enter = expandVertically(animationSpec = expandSpec()) + fadeIn(fadeInSpec),
+                exit = shrinkVertically(animationSpec = expandSpec()) + fadeOut(fadeOutSpec),
             ) {
                 BulletList(release.drop(1), Modifier.padding(bottom = Spacing.Lg))
             }
@@ -660,6 +679,18 @@ private fun OtpAutoDeleteRow(
     onSave: (after: Duration, includeExisting: Boolean) -> Unit,
 ) {
     var editing by remember { mutableStateOf(false) }
+    val reducedMotion = rememberReducedMotion()
+    val colorSpec = if (reducedMotion) snap<Color>() else quickEffectsSpec()
+    val chipContainer by animateColorAsState(
+        targetValue = if (after.isPositive()) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+        animationSpec = colorSpec,
+        label = "otpChipContainer",
+    )
+    val chipContent by animateColorAsState(
+        targetValue = if (after.isPositive()) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = colorSpec,
+        label = "otpChipContent",
+    )
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -683,13 +714,13 @@ private fun OtpAutoDeleteRow(
         }
         Surface(
             shape = MaterialTheme.shapes.small,
-            color = if (after.isPositive()) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+            color = chipContainer,
             modifier = Modifier.padding(start = Spacing.Sm),
         ) {
             Text(
                 text = if (after.isPositive()) stringResource(R.string.settings_otp_auto_delete_after, durationLabel(after))
                 else stringResource(R.string.settings_otp_auto_delete_never),
-                color = if (after.isPositive()) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = chipContent,
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(horizontal = Spacing.Md, vertical = Spacing.Xs),
             )

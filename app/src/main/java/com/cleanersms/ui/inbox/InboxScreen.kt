@@ -84,10 +84,12 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.snap
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ButtonDefaults
@@ -116,6 +118,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -151,11 +154,16 @@ import com.cleanersms.ui.ContactAvatar
 import com.cleanersms.ui.DateFormats
 import com.cleanersms.ui.SimIndicator
 import com.cleanersms.ui.components.AppIconButton
+import com.cleanersms.ui.pageEffectsSpec
+import com.cleanersms.ui.quickEffectsSpec
 import com.cleanersms.ui.rememberIs24Hour
 import com.cleanersms.ui.rememberLocale
+import com.cleanersms.ui.rememberReducedMotion
 import com.cleanersms.ui.rememberShowSimBadge
 import com.cleanersms.ui.rowClickable
 import com.cleanersms.ui.search.SearchBarLayout
+import com.cleanersms.ui.snappyEffectsSpec
+import com.cleanersms.ui.snappySpatialSpec
 import com.cleanersms.ui.theme.Allo
 import com.cleanersms.ui.theme.Spacing
 import java.time.LocalDate
@@ -347,7 +355,24 @@ fun InboxScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
 
-            AnimatedVisibility(groupNotice && !selectionMode) {
+            val noticeVisible = groupNotice && !selectionMode
+            val reducedMotion = rememberReducedMotion()
+            val snapSpec = snap<Float>()
+            AnimatedVisibility(
+                visible = noticeVisible,
+                enter = fadeIn(if (reducedMotion) snapSpec else snappyEffectsSpec()) +
+                    scaleIn(
+                        animationSpec = if (reducedMotion) snapSpec else snappySpatialSpec<Float>(),
+                        initialScale = 0.96f,
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f),
+                    ),
+                exit = fadeOut(if (reducedMotion) snapSpec else quickEffectsSpec()) +
+                    scaleOut(
+                        animationSpec = if (reducedMotion) snapSpec else snappySpatialSpec<Float>(),
+                        targetScale = 0.96f,
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f),
+                    ),
+            ) {
                 GroupNotice(
                     onSettings = {
                         onGroupNoticeSeen()
@@ -518,11 +543,12 @@ private fun InboxTabs(
     val widths = remember { mutableStateMapOf<InboxPage, Int>() }
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+    val reducedMotion = rememberReducedMotion()
     // Tabs that just changed slot start from where they were drawn and spring into place:
     // neighbours sliding into the gap, and the dropped tab settling.
     val slides = remember { mutableStateMapOf<InboxPage, Animatable<Float, AnimationVector1D>>() }
-    val slideSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    val pressReleaseSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val slideSpec = snappySpatialSpec<Float>()
+    val pressReleaseSpec = quickEffectsSpec<Float>()
     fun slide(page: InboxPage, from: Float) {
         val offset = slides.getOrPut(page) { Animatable(0f) }
         scope.launch {
@@ -588,19 +614,20 @@ private fun InboxTabs(
     var heldSelectedIndex by remember { mutableIntStateOf(0) }
     val selectedSlot = if (dragged != null) heldSelectedIndex else order.indexOf(selectedPage).coerceAtLeast(0)
     // That held slot may belong to another tab mid-drag, so the underline fades out until the drop.
+    val fadeSpec = if (reducedMotion) snap<Float>() else quickEffectsSpec()
     val indicatorAlpha by animateFloatAsState(
         targetValue = if (dragged != null) 0f else 1f,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        animationSpec = fadeSpec,
         label = "tabIndicator",
     )
     val startFade by animateFloatAsState(
         targetValue = if (rowScroll.canScrollBackward) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        animationSpec = fadeSpec,
         label = "tabStartFade",
     )
     val endFade by animateFloatAsState(
         targetValue = if (rowScroll.canScrollForward) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        animationSpec = fadeSpec,
         label = "tabEndFade",
     )
     val tabEdgeFade = MaterialTheme.colorScheme.surface
@@ -632,7 +659,7 @@ private fun InboxTabs(
                 // Broken free: pops off the surface with an overshoot once the hold completes
                 val lift by animateFloatAsState(
                     targetValue = if (isDragged) 1f else 0f,
-                    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>(),
+                    animationSpec = if (reducedMotion) snap() else snappySpatialSpec(),
                     label = "tabLift",
                 )
                 val liftedColor = MaterialTheme.colorScheme.secondaryContainer
@@ -778,10 +805,15 @@ private fun InboxTabs(
                                         modifier = Modifier.padding(end = Spacing.Sm).size(16.dp),
                                     )
                                 }
+                                val labelColor by animateColorAsState(
+                                    targetValue = if (page == selectedPage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    animationSpec = if (reducedMotion) snap() else quickEffectsSpec(),
+                                    label = "tabLabelColor",
+                                )
                                 Box {
                                     Text(
                                         pageLabel(page),
-                                        color = if (page == selectedPage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = labelColor,
                                         fontWeight = if (page == selectedPage) FontWeight.SemiBold else FontWeight.Medium,
                                         modifier = Modifier.padding(end = Spacing.Sm),
                                     )
@@ -877,10 +909,18 @@ private fun InboxPager(
 ) {
     val pagerState = rememberPagerState(initialPage = selectedPageIndex, pageCount = { pages.size })
     val listStates = pages.map { page -> key(page) { rememberLazyListState() } } // follow the page when tabs move
+    val reducedMotion = rememberReducedMotion()
     LaunchedEffect(selectedPageIndex, pages.size) {
-        if (selectedPageIndex in pages.indices && pagerState.currentPage != selectedPageIndex) pagerState.scrollToPage(selectedPageIndex)
+        if (selectedPageIndex in pages.indices && pagerState.currentPage != selectedPageIndex) {
+            if (reducedMotion) pagerState.scrollToPage(selectedPageIndex)
+            else pagerState.animateScrollToPage(selectedPageIndex, animationSpec = pageEffectsSpec())
+        }
     }
-    LaunchedEffect(pagerState.currentPage) { onPageSelected(pagerState.currentPage) }
+    // Report only the settled page: an animated jump from a tab tap passes through intermediate
+    // pages and must not be mistaken for the user landing on one of them.
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.collect { onPageSelected(it) }
+    }
     LaunchedEffect(scrollToTopRequest) {
         listStates.getOrNull(selectedPageIndex)?.let { state ->
             if (state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0) state.animateScrollToItem(0)
@@ -964,7 +1004,13 @@ private fun ThreadList(
     FollowNewItemsAtTop(state, items.firstOrNull()?.threadId)
     LazyColumn(state = state, contentPadding = PaddingValues(top = Spacing.Xs, bottom = InboxListBottomPadding), modifier = Modifier.fillMaxSize().padding(horizontal = Spacing.Sm)) {
         itemsIndexed(items, key = { _, item -> item.threadId }) { index, item ->
-            Column(Modifier.animateItem()) {
+            Column(
+                Modifier.animateItem(
+                    fadeInSpec = snappyEffectsSpec(),
+                    placementSpec = snappySpatialSpec(),
+                    fadeOutSpec = quickEffectsSpec(),
+                )
+            ) {
                 ThreadRow(item, selectionMode, item.threadId in selectedIds, onClick, onAvatarClick, onLongClick)
                 if (index != items.lastIndex) HorizontalDivider(Modifier.padding(start = 72.dp), color = MaterialTheme.colorScheme.outlineVariant)
             }
@@ -1062,7 +1108,13 @@ private fun OtpList(
     val formatDate = rememberInboxDateFormatter()
     LazyColumn(state = state, contentPadding = PaddingValues(top = Spacing.Xs, bottom = InboxListBottomPadding), modifier = Modifier.fillMaxSize().padding(horizontal = Spacing.Sm)) {
         itemsIndexed(items, key = { _, item -> item.messageId }) { index, item ->
-          Column(Modifier.animateItem()) {
+          Column(
+              Modifier.animateItem(
+                  fadeInSpec = snappyEffectsSpec(),
+                  placementSpec = snappySpatialSpec(),
+                  fadeOutSpec = quickEffectsSpec(),
+              )
+          ) {
             val selected = item.messageId in selectedIds
             val openLabel = stringResource(R.string.inbox_open_conversation)
             val unreadState = if (item.isUnread) stringResource(R.string.inbox_state_unread) else null
@@ -1188,7 +1240,14 @@ private fun MessageList(
             val unreadState = if (item.isUnread) stringResource(R.string.inbox_state_unread) else null
             val highlight = MaterialTheme.colorScheme.primaryContainer
             val senderName = item.senderDisplay ?: item.sender
-            SelectableRowSurface(selected, Modifier.animateItem()) {
+            SelectableRowSurface(
+                selected,
+                Modifier.animateItem(
+                    fadeInSpec = snappyEffectsSpec(),
+                    placementSpec = snappySpatialSpec(),
+                    fadeOutSpec = quickEffectsSpec(),
+                ),
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth()
                         .rowClickable(
@@ -1267,7 +1326,12 @@ internal fun InboxAvatar(
             .size(48.dp)
             .then(if (unread) unreadModifier else Modifier),
     ) {
-        val selection by animateFloatAsState(if (selected) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "avatarSelection")
+        val reducedMotion = rememberReducedMotion()
+        val selection by animateFloatAsState(
+            if (selected) 1f else 0f,
+            if (reducedMotion) snap() else snappySpatialSpec(),
+            label = "avatarSelection",
+        )
         var avatarModifier = Modifier.graphicsLayer {
             val shrink = 1f - 0.25f * selection.coerceIn(0f, 1f)
             scaleX = shrink

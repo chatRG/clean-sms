@@ -1,6 +1,7 @@
 package com.cleanersms.ui
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -69,13 +70,14 @@ fun SimSwitch(
     description: String,
     modifier: Modifier = Modifier,
 ) {
+    val reducedMotion = rememberReducedMotion()
     AppIconButton(
         onClick = onClick,
         modifier = modifier.semantics { contentDescription = description },
     ) {
         Crossfade(
             targetState = slot,
-            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+            animationSpec = if (reducedMotion) snap<Float>() else quickEffectsSpec(),
             label = "sim_slot_switch",
         ) { currentSlot ->
             SimGlyph(

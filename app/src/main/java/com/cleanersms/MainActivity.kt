@@ -27,6 +27,14 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import android.provider.ContactsContract
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -34,8 +42,11 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -51,9 +62,16 @@ import androidx.compose.ui.unit.dp
 import com.cleanersms.reminders.RemindersViewModel
 import com.cleanersms.ui.MainNavigationRail
 import com.cleanersms.ui.MainTab
+import com.cleanersms.ui.ScrollHideState
 import com.cleanersms.ui.adaptive.WindowWidth
 import com.cleanersms.ui.adaptive.rememberWindowWidth
+import com.cleanersms.ui.pageEffectsSpec
+import com.cleanersms.ui.quickEffectsSpec
+import com.cleanersms.ui.rememberReducedMotion
+import com.cleanersms.ui.rememberScrollHideState
 import com.cleanersms.ui.reminders.RemindersScreen
+import com.cleanersms.ui.revealHiddenBarOnTap
+import com.cleanersms.ui.snappyEffectsSpec
 import com.cleanersms.ui.inbox.InboxScreen
 import com.cleanersms.ui.onboarding.OnboardingScreen
 import com.cleanersms.ui.onboarding.OnboardingUiState
@@ -258,8 +276,22 @@ class MainActivity : AppCompatActivity() {
             }
             inbox.consumeMessage(m.id)
         }
+        // The floating nav tucks away while a main list scrolls down and comes back for any change
+        // of context: tab/page switch, search, selection, dialog, keyboard, reload or jump to top.
+        val density = LocalDensity.current
+        val imeVisible = WindowInsets.ime.getBottom(density) > 0
+        val scrollHide = rememberScrollHideState()
+        LaunchedEffect(
+            mainTab, inbox.searchMode, inbox.selectionMode, inbox.showDeleteDialog, imeVisible,
+            inbox.loaded, inbox.unreadOnly, inbox.selectedPageIndex, inbox.scrollToTopRequest,
+            inbox.reloadCount, reminders.reloadCount, reminders.loadFailed,
+            inbox.allThreads, inbox.otpMessages, inbox.allTabItems, inbox.starredItems, inbox.searchResults,
+            reminders.reminders, reminders.doneIds,
+        ) { scrollHide.show() }
         val showNavigation = !inbox.selectionMode
         val floatingNav = windowWidth == WindowWidth.COMPACT && showNavigation
+        val navHidden = scrollHide.hidden && !inbox.searchMode && !inbox.selectionMode &&
+            !inbox.showDeleteDialog && !imeVisible
         Scaffold(
             // Lets the baseline profile generator (UiAutomator) find composables by their test tags
             modifier = Modifier.semantics { testTagsAsResourceId = true },
@@ -274,9 +306,10 @@ class MainActivity : AppCompatActivity() {
         ) { padding ->
             if (windowWidth == WindowWidth.COMPACT) {
                 Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-                    TabContent(windowWidth)
+                    TabContent(windowWidth, scrollHide)
                     if (showNavigation) {
-                        // Nav pill + FAB morph into the bottom search box (and back) in place.
+                        // Nav pill + FAB morph into the bottom search box (and back) in place; the same
+                        // row slides down and fades when the lists scroll down.
                         SearchMorphBottomBar(
                             searchMode = inbox.searchMode,
                             selected = mainTab,
@@ -288,6 +321,7 @@ class MainActivity : AppCompatActivity() {
                             onSearchQueryChange = inbox::updateSearchQuery,
                             onCompose = { startActivity(Intent(this@MainActivity, NewMessageActivity::class.java)) },
                             modifier = Modifier.align(Alignment.BottomCenter),
+                            hidden = navHidden,
                         )
                     }
                 }
@@ -303,7 +337,7 @@ class MainActivity : AppCompatActivity() {
                         )
                     }
                     Box(Modifier.weight(1f).fillMaxHeight()) {
-                        TabContent(windowWidth)
+                        TabContent(windowWidth, scrollHide)
                         if (!inbox.selectionMode) {
                             AnimatedBottomSearchBar(
                                 visible = inbox.searchMode,
@@ -320,12 +354,25 @@ class MainActivity : AppCompatActivity() {
     }
 
     @Composable
-    private fun TabContent(windowWidth: WindowWidth) {
+    private fun TabContent(windowWidth: WindowWidth, scrollHide: ScrollHideState) {
         if (windowWidth == WindowWidth.COMPACT) {
-            TabBody()
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollHide.nestedScrollConnection)
+                    .revealHiddenBarOnTap(scrollHide),
+            ) {
+                TabBody()
+            }
         } else {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                Box(Modifier.fillMaxHeight().widthIn(max = 720.dp)) {
+                Box(
+                    Modifier
+                        .fillMaxHeight()
+                        .widthIn(max = 720.dp)
+                        .nestedScroll(scrollHide.nestedScrollConnection)
+                        .revealHiddenBarOnTap(scrollHide),
+                ) {
                     TabBody()
                 }
             }
@@ -334,15 +381,40 @@ class MainActivity : AppCompatActivity() {
 
     @Composable
     private fun TabBody() {
-        when (mainTab) {
-            MainTab.MESSAGES -> Inbox()
-            MainTab.REMINDERS -> RemindersScreen(
-                reminders = reminders.reminders,
-                doneIds = reminders.doneIds,
-                loadFailed = reminders.loadFailed,
-                onToggleDone = reminders::toggleDone,
-                onOpenReminder = { reminders.openSource(it, ::startActivity) },
-            )
+        val reducedMotion = rememberReducedMotion()
+        AnimatedContent(
+            targetState = mainTab,
+            transitionSpec = {
+                if (reducedMotion) {
+                    fadeIn(snap()) togetherWith fadeOut(snap())
+                } else {
+                    // Messages -> Reminders moves left, back moves right, with a short eased slide
+                    // and fade so the page swap reads as a move rather than a cut.
+                    val forward = targetState.ordinal > initialState.ordinal
+                    val enter = fadeIn(snappyEffectsSpec()) +
+                        slideInHorizontally(pageEffectsSpec()) { width -> if (forward) width / 8 else -width / 8 }
+                    val exit = fadeOut(quickEffectsSpec()) +
+                        slideOutHorizontally(pageEffectsSpec()) { width -> if (forward) -width / 8 else width / 8 }
+                    (enter togetherWith exit).using(
+                        SizeTransform(clip = false, sizeAnimationSpec = { _, _ -> snap() }),
+                    )
+                }
+            },
+            label = "mainTab",
+            modifier = Modifier.fillMaxSize(),
+        ) { tab ->
+            Box(Modifier.fillMaxSize()) {
+                when (tab) {
+                    MainTab.MESSAGES -> Inbox()
+                    MainTab.REMINDERS -> RemindersScreen(
+                        reminders = reminders.reminders,
+                        doneIds = reminders.doneIds,
+                        loadFailed = reminders.loadFailed,
+                        onToggleDone = reminders::toggleDone,
+                        onOpenReminder = { reminders.openSource(it, ::startActivity) },
+                    )
+                }
+            }
         }
     }
 

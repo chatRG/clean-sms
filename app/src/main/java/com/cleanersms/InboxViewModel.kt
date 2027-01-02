@@ -58,6 +58,8 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
     var starredItems by mutableStateOf<List<SearchResultItem>>(emptyList()); private set
     /** The first load has finished, so empty lists really mean no messages. */
     var loaded by mutableStateOf(false); private set
+    /** Goes up on every reload request, so the shell can bring a hidden bar back when the list refreshes. */
+    var reloadCount by mutableIntStateOf(0); private set
     var unreadOnly by mutableStateOf(false); private set
     var selectionMode by mutableStateOf(false); private set
     var selectedThreadIds by mutableStateOf<Set<Long>>(emptySet()); private set
@@ -643,6 +645,7 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
      * one more pass afterwards, so the newest provider state always wins.
      */
     fun reload() {
+        reloadCount++
         if (inboxLoad?.isActive == true) {
             inboxReloadPending = true
             return

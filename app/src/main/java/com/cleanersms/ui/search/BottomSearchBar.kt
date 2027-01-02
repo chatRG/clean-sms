@@ -6,6 +6,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -58,6 +61,11 @@ import com.cleanersms.ui.components.AppIconButton
 import com.cleanersms.ui.glassBorderColor
 import com.cleanersms.ui.glassSurfaceColor
 import com.cleanersms.ui.inbox.MainInboxTestTags
+import com.cleanersms.ui.pageEffectsSpec
+import com.cleanersms.ui.quickEffectsSpec
+import com.cleanersms.ui.rememberReducedMotion
+import com.cleanersms.ui.snappyEffectsSpec
+import com.cleanersms.ui.snappySpatialSpec
 import com.cleanersms.ui.theme.Spacing
 import kotlinx.coroutines.delay
 
@@ -221,9 +229,11 @@ fun BottomSearchBarDock(
 
 /**
  * Compact-width bottom bar host: the nav pill + compose FAB morph into the full-width search box
- * (and back) with MotionScheme.expressive's fast spatial spring (~240ms), using scale/alpha/
- * translation around the bottom centre so the content above never jumps. The nav row is disabled
- * and then removed as it fades, so nothing underneath the search box stays clickable.
+ * (and back) with a calm 200ms ease, using scale/alpha/translation around the bottom centre so the
+ * content above never jumps. The same layer also slides the nav row down out of sight while the
+ * user scrolls a list ([hidden]) and brings it back with the reverse move; [hidden] is never
+ * applied while searching. The nav row is disabled and then removed once it has faded, so nothing
+ * underneath the search box or off-screen stays clickable.
  */
 @Composable
 fun SearchMorphBottomBar(
@@ -237,20 +247,34 @@ fun SearchMorphBottomBar(
     onSearchQueryChange: (String) -> Unit,
     onCompose: () -> Unit,
     modifier: Modifier = Modifier,
+    hidden: Boolean = false,
 ) {
-    val motion = MaterialTheme.motionScheme
+    val reducedMotion = rememberReducedMotion()
     val transition = updateTransition(targetState = searchMode, label = "bottomSearchMorph")
+    val morphSpec = if (reducedMotion) snap<Float>() else pageEffectsSpec<Float>()
     val navProgress by transition.animateFloat(
-        transitionSpec = { motion.fastSpatialSpec<Float>() },
+        transitionSpec = { morphSpec },
         label = "navProgress",
     ) { searching -> if (searching) 0f else 1f }
     val searchProgress by transition.animateFloat(
-        transitionSpec = { motion.fastSpatialSpec<Float>() },
+        transitionSpec = { morphSpec },
         label = "searchProgress",
     ) { searching -> if (searching) 1f else 0f }
+    val hideProgress by animateFloatAsState(
+        targetValue = if (hidden && !searchMode) 1f else 0f,
+        animationSpec = if (reducedMotion) snap<Float>() else pageEffectsSpec(),
+        label = "navScrollHide",
+    )
+    // Stay composed while the row slides out or back in; drop it once fully hidden so nothing
+    // off-screen remains clickable or reachable by accessibility.
+    val navComposed by remember(searchMode, hidden) {
+        derivedStateOf {
+            (!searchMode && !hidden) || hideProgress < 0.995f || (searchMode && navProgress > 0.001f)
+        }
+    }
 
     Box(modifier = modifier.fillMaxWidth()) {
-        if (!searchMode || navProgress > 0.001f) {
+        if (navComposed) {
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -261,10 +285,14 @@ fun SearchMorphBottomBar(
                         bottom = SearchBarLayout.BottomMargin,
                     )
                     .graphicsLayer {
-                        alpha = navProgress.coerceIn(0f, 1f)
-                        scaleX = 0.88f + 0.12f * navProgress
-                        scaleY = 0.90f + 0.10f * navProgress
-                        translationY = (1f - navProgress.coerceIn(0f, 1f)) * 10.dp.toPx()
+                        val nav = navProgress.coerceIn(0f, 1f)
+                        val hide = hideProgress.coerceIn(0f, 1f)
+                        alpha = nav * (1f - hide)
+                        val reveal = 0.96f + 0.04f * (1f - hide)
+                        scaleX = (0.88f + 0.12f * nav) * reveal
+                        scaleY = (0.90f + 0.10f * nav) * reveal
+                        translationY = (1f - nav) * 10.dp.toPx() +
+                            if (reducedMotion) 0f else hide * 140.dp.toPx()
                         transformOrigin = TransformOrigin(0.5f, 1f)
                     },
                 verticalAlignment = Alignment.CenterVertically,
@@ -276,10 +304,10 @@ fun SearchMorphBottomBar(
                     searchSelected = searchMode,
                     onSearch = onSearch,
                     onSettings = onSettings,
-                    enabled = !searchMode,
+                    enabled = !searchMode && !hidden,
                 )
                 ComposeFab(
-                    onClick = { if (!searchMode) onCompose() },
+                    onClick = { if (!searchMode && !hidden) onCompose() },
                     modifier = Modifier.testTag(MainInboxTestTags.FAB),
                 )
             }
@@ -292,10 +320,11 @@ fun SearchMorphBottomBar(
                 active = searchMode,
                 modifier = Modifier.align(Alignment.BottomCenter),
                 barModifier = Modifier.graphicsLayer {
-                    alpha = searchProgress.coerceIn(0f, 1f)
-                    scaleX = 0.88f + 0.12f * searchProgress
-                    scaleY = 0.90f + 0.10f * searchProgress
-                    translationY = (1f - searchProgress.coerceIn(0f, 1f)) * 14.dp.toPx()
+                    val search = searchProgress.coerceIn(0f, 1f)
+                    alpha = search
+                    scaleX = 0.88f + 0.12f * search
+                    scaleY = 0.90f + 0.10f * search
+                    translationY = (1f - search) * 14.dp.toPx()
                     transformOrigin = TransformOrigin(0.5f, 1f)
                 },
             )
@@ -312,19 +341,29 @@ fun AnimatedBottomSearchBar(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val motion = MaterialTheme.motionScheme
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(motion.fastEffectsSpec()) + scaleIn(
-            animationSpec = motion.fastSpatialSpec(),
+    val reducedMotion = rememberReducedMotion()
+    val enter = if (reducedMotion) {
+        fadeIn(snap())
+    } else {
+        fadeIn(snappyEffectsSpec()) + scaleIn(
+            animationSpec = snappySpatialSpec(),
             initialScale = 0.90f,
             transformOrigin = TransformOrigin(0.5f, 1f),
-        ),
-        exit = fadeOut(motion.fastEffectsSpec()) + scaleOut(
-            animationSpec = motion.fastSpatialSpec(),
+        )
+    }
+    val exit = if (reducedMotion) {
+        fadeOut(snap())
+    } else {
+        fadeOut(quickEffectsSpec()) + scaleOut(
+            animationSpec = snappySpatialSpec(),
             targetScale = 0.90f,
             transformOrigin = TransformOrigin(0.5f, 1f),
-        ),
+        )
+    }
+    AnimatedVisibility(
+        visible = visible,
+        enter = enter,
+        exit = exit,
         modifier = modifier,
     ) {
         BottomSearchBarDock(

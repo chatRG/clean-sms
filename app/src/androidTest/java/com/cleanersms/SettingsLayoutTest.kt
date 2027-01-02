@@ -1,8 +1,11 @@
 package com.cleanersms
 
 import android.content.Context
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.test.platform.app.InstrumentationRegistry
@@ -23,6 +26,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 
 @RunWith(AndroidJUnit4::class)
 class SettingsLayoutTest {
@@ -38,6 +43,41 @@ class SettingsLayoutTest {
             composeRule.onNodeWithText("Dark").performScrollTo().assertIsDisplayed()
             composeRule.onNodeWithText("System").performScrollTo().assertIsDisplayed()
             composeRule.onNodeWithText("Font").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun otpAutoDeleteControlsApplyInlineWithoutADialog() {
+        val prefs = context.getSharedPreferences("CleanSmsPrefs", Context.MODE_PRIVATE)
+        prefs.edit().putLong("otp_auto_delete_after_ms", 0L).remove("otp_cleanup_watermark").commit()
+        try {
+            ActivityScenario.launch<SettingsActivity>(SettingsActivity.intent(context, SettingsSection.INBOX)).use {
+                composeRule.onNodeWithTag(SettingsTestTags.OTP_AUTO_DELETE).performScrollTo().assertIsDisplayed()
+                composeRule.onNodeWithTag(SettingsTestTags.OTP_AUTO_DELETE_SWITCH).assertIsOff()
+                composeRule.onAllNodesWithTag(SettingsTestTags.otpAutoDeleteStop(24)).assertCountEquals(0)
+
+                composeRule.onNodeWithTag(SettingsTestTags.OTP_AUTO_DELETE_SWITCH).performClick()
+                composeRule.onNodeWithTag(SettingsTestTags.OTP_AUTO_DELETE_SWITCH).assertIsOn()
+                composeRule.waitUntil(5_000) {
+                    composeRule.onAllNodesWithTag(SettingsTestTags.otpAutoDeleteStop(24)).fetchSemanticsNodes().isNotEmpty()
+                }
+                composeRule.onNodeWithTag(SettingsTestTags.otpAutoDeleteStop(24)).assertIsSelected()
+                assertEquals(1.days, AppSettings.getOtpAutoDeleteAfter(context))
+
+                composeRule.onNodeWithTag(SettingsTestTags.otpAutoDeleteStop(7 * 24)).performScrollTo().performClick()
+                composeRule.onNodeWithTag(SettingsTestTags.otpAutoDeleteStop(7 * 24)).assertIsSelected()
+                assertEquals(7.days, AppSettings.getOtpAutoDeleteAfter(context))
+
+                composeRule.onNodeWithTag(SettingsTestTags.OTP_AUTO_DELETE_SWITCH).performClick()
+                composeRule.onNodeWithTag(SettingsTestTags.OTP_AUTO_DELETE_SWITCH).assertIsOff()
+                assertEquals(Duration.ZERO, AppSettings.getOtpAutoDeleteAfter(context))
+                composeRule.waitUntil(5_000) {
+                    composeRule.onAllNodesWithTag(SettingsTestTags.otpAutoDeleteStop(24)).fetchSemanticsNodes().isEmpty()
+                }
+            }
+            assertEquals(Duration.ZERO, AppSettings.getOtpAutoDeleteAfter(context))
+        } finally {
+            prefs.edit().remove("otp_auto_delete_after_ms").remove("otp_cleanup_watermark").commit()
         }
     }
 

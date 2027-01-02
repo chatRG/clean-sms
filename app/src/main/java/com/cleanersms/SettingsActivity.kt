@@ -18,9 +18,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +40,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -48,12 +54,12 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -61,6 +67,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateMap
 import androidx.compose.ui.Alignment
@@ -99,6 +106,7 @@ import com.cleanersms.ui.theme.CleanSmsTheme
 import com.cleanersms.ui.theme.Spacing
 import com.cleanersms.ui.useSlideTransitions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -182,18 +190,18 @@ private fun SettingsActivity.showSettingsContent(section: SettingsSection?) {
                     deliveryReports = enabled
                     AppSettings.setDeliveryReportsEnabled(this, enabled)
                 },
-                countOtpsDeletedNow = { after, includeExisting ->
-                    val on = AppSettings.getOtpAutoDeleteAfter(this).isPositive()
-                    when {
-                        on -> OtpCleanupReceiver.countDue(this, after, since = AppSettings.getOtpCleanupWatermark(this))
-                        includeExisting -> OtpCleanupReceiver.countDue(this, after, since = 0L)
-                        else -> 0
-                    }
+                countOtpsOlderThan = { after ->
+                    OtpCleanupReceiver.countDue(this, after, since = 0L)
                 },
-                onOtpAutoDeleteSaved = { after, includeExisting ->
+                onOtpAutoDeleteChanged = { after ->
                     otpAutoDeleteAfter = after
-                    AppSettings.setOtpAutoDeleteAfter(this, after, includeExisting)
+                    AppSettings.setOtpAutoDeleteAfter(this, after, includeExisting = false)
                     OtpCleanupReceiver.request(this)
+                },
+                onOtpDeleteOlderNow = {
+                    // Process the whole inbox once; run() is blocking, so the caller invokes it off the main thread.
+                    AppSettings.setOtpCleanupWatermark(this, 0L)
+                    OtpCleanupReceiver.run(this)
                 },
                 onOpenTrash = { startActivity(TrashActivity.intent(this)) },
                 onOpenBlocked = { startActivity(BlockedActivity.intent(this)) },
@@ -211,9 +219,9 @@ object SettingsTestTags {
     fun section(section: SettingsSection) = "settings_section_${section.name}"
     const val DELIVERY_REPORTS = "settings_delivery_reports"
     const val OTP_AUTO_DELETE = "settings_otp_auto_delete"
-    const val OTP_AUTO_DELETE_DIALOG = "settings_otp_auto_delete_dialog"
-    const val OTP_AUTO_DELETE_SLIDER = "settings_otp_auto_delete_slider"
-    const val OTP_AUTO_DELETE_EXISTING = "settings_otp_auto_delete_existing"
+    const val OTP_AUTO_DELETE_SWITCH = "settings_otp_auto_delete_switch"
+    const val OTP_AUTO_DELETE_OLD_NOW = "settings_otp_auto_delete_old_now"
+    fun otpAutoDeleteStop(hours: Int) = "settings_otp_auto_delete_stop_${hours}h"
     const val TRASH = "settings_trash"
     const val BLOCKED = "settings_blocked"
     const val STATS = "settings_stats"
@@ -240,8 +248,9 @@ private fun SettingsScreen(
     onPromoNotificationsChanged: (Boolean) -> Unit,
     onShowSenderLogosChanged: (Boolean) -> Unit,
     onDeliveryReportsChanged: (Boolean) -> Unit,
-    countOtpsDeletedNow: (after: Duration, includeExisting: Boolean) -> Int,
-    onOtpAutoDeleteSaved: (after: Duration, includeExisting: Boolean) -> Unit,
+    countOtpsOlderThan: (after: Duration) -> Int,
+    onOtpAutoDeleteChanged: (after: Duration) -> Unit,
+    onOtpDeleteOlderNow: () -> Unit,
     onOpenTrash: () -> Unit,
     onOpenBlocked: () -> Unit,
     onOpenStats: () -> Unit,
@@ -351,7 +360,7 @@ private fun SettingsScreen(
                                 info = stringArrayResource(R.array.settings_group_senders_info).toList(),
                             )
                             SettingsRowDivider()
-                            OtpAutoDeleteRow(otpAutoDeleteAfter, countOtpsDeletedNow, onOtpAutoDeleteSaved)
+                            OtpAutoDeleteSection(otpAutoDeleteAfter, countOtpsOlderThan, onOtpAutoDeleteChanged, onOtpDeleteOlderNow)
                         }
                     }
                     SettingsSection.NOTIFICATIONS -> {
@@ -654,139 +663,80 @@ private fun ThemeSelector(selectedMode: Int, onSelected: (Int) -> Unit) {
     }
 }
 
-/** Slider stops: short enough for one-off codes, long enough to look one up again. */
+/** Keep-duration stops: short enough for one-off codes, long enough to look one up again. */
 private val OTP_KEEP_STOPS = listOf(12.hours, 1.days, 7.days, 30.days)
 
+/**
+ * Inline OTP auto-delete controls: a switch that applies at once (on = 24 hours, off = never) and,
+ * while on, the keep durations as chips. OTPs already on the phone are left alone until the user
+ * taps the one-time cleanup action, so turning it on never deletes old messages by surprise.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun OtpAutoDeleteRow(
+private fun OtpAutoDeleteSection(
     after: Duration,
-    countDeletedNow: (after: Duration, includeExisting: Boolean) -> Int,
-    onSave: (after: Duration, includeExisting: Boolean) -> Unit,
+    countOlderThan: (after: Duration) -> Int,
+    onAfterChange: (after: Duration) -> Unit,
+    onDeleteOlderNow: () -> Unit,
 ) {
-    var editing by remember { mutableStateOf(false) }
+    val on = after.isPositive()
     val reducedMotion = rememberReducedMotion()
-    val colorSpec = if (reducedMotion) snap<Color>() else quickEffectsSpec()
-    val chipContainer by animateColorAsState(
-        targetValue = if (after.isPositive()) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-        animationSpec = colorSpec,
-        label = "otpChipContainer",
+    val expandSpec = { if (reducedMotion) snap<IntSize>() else snappySpatialSpec<IntSize>() }
+    val fadeInSpec = if (reducedMotion) snap<Float>() else snappyEffectsSpec()
+    val fadeOutSpec = if (reducedMotion) snap<Float>() else quickEffectsSpec()
+    val scope = rememberCoroutineScope()
+    var cleanupVersion by remember { mutableIntStateOf(0) }
+    var cleaningOlder by remember { mutableStateOf(false) }
+    val olderCount by produceState<Int?>(null, after, cleanupVersion) {
+        value = null
+        value = if (after.isPositive()) withContext(Dispatchers.IO) { countOlderThan(after) } else 0
+    }
+    val selectedStop = OTP_KEEP_STOPS.getOrNull(
+        OTP_KEEP_STOPS.indexOfFirst { it >= after }.takeIf { it >= 0 } ?: OTP_KEEP_STOPS.lastIndex,
     )
-    val chipContent by animateColorAsState(
-        targetValue = if (after.isPositive()) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = colorSpec,
-        label = "otpChipContent",
-    )
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(SettingsTestTags.OTP_AUTO_DELETE)
-            .rowClickable(
-                onClick = { editing = true },
-                onClickLabel = stringResource(R.string.settings_otp_auto_delete_change),
-            )
-            .heightIn(min = 56.dp)
-            .padding(horizontal = Spacing.Lg, vertical = Spacing.Sm),
-    ) {
-        Text(
-            stringResource(R.string.settings_otp_auto_delete_title),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f),
-        )
-        Surface(
-            shape = MaterialTheme.shapes.small,
-            color = chipContainer,
-            modifier = Modifier.padding(start = Spacing.Sm),
+    Column(Modifier.fillMaxWidth().testTag(SettingsTestTags.OTP_AUTO_DELETE)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(SettingsTestTags.OTP_AUTO_DELETE_SWITCH)
+                .toggleable(
+                    value = on,
+                    role = Role.Switch,
+                    onValueChange = { checked -> onAfterChange(if (checked) 1.days else Duration.ZERO) },
+                )
+                .heightIn(min = 64.dp)
+                .padding(horizontal = Spacing.Lg, vertical = Spacing.Sm),
         ) {
             Text(
-                text = if (after.isPositive()) stringResource(R.string.settings_otp_auto_delete_after, durationLabel(after))
-                else stringResource(R.string.settings_otp_auto_delete_never),
-                color = chipContent,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(horizontal = Spacing.Md, vertical = Spacing.Xs),
+                stringResource(R.string.settings_otp_auto_delete_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(
+                checked = on,
+                onCheckedChange = null,
+                modifier = Modifier.padding(start = Spacing.Md),
             )
         }
-    }
-    if (editing) {
-        OtpAutoDeleteDialog(
-            current = after,
-            countDeletedNow = countDeletedNow,
-            onSave = { newAfter, includeExisting -> onSave(newAfter, includeExisting); editing = false },
-            onDismiss = { editing = false },
-        )
-    }
-}
-
-@Composable
-private fun OtpAutoDeleteDialog(
-    current: Duration,
-    countDeletedNow: (after: Duration, includeExisting: Boolean) -> Int,
-    onSave: (after: Duration, includeExisting: Boolean) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val isOn = current.isPositive()
-    var stop by remember {
-        mutableIntStateOf(if (isOn) OTP_KEEP_STOPS.indexOfFirst { it >= current }.takeIf { it >= 0 } ?: OTP_KEEP_STOPS.lastIndex
-        else OTP_KEEP_STOPS.indexOf(1.days))
-    }
-    // Turning it on asks whether OTPs already on the phone count too; changing it later keeps that choice.
-    var includeExisting by remember { mutableStateOf(false) }
-    val after = OTP_KEEP_STOPS[stop]
-    val deletedNow by produceState<Int?>(null, after, includeExisting) {
-        value = null
-        value = withContext(Dispatchers.IO) { countDeletedNow(after, includeExisting) }
-    }
-    val afterLabel = durationLabel(after)
-    AlertDialog(
-        modifier = Modifier.testTag(SettingsTestTags.OTP_AUTO_DELETE_DIALOG),
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_otp_auto_delete_title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(
-                    stringResource(R.string.settings_otp_auto_delete_after, afterLabel),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Column(
-                    modifier = Modifier
-                        .padding(top = Spacing.Sm)
-                        .testTag(SettingsTestTags.OTP_AUTO_DELETE_SLIDER),
+        AnimatedVisibility(
+            visible = on,
+            enter = expandVertically(animationSpec = expandSpec()) + fadeIn(fadeInSpec),
+            exit = shrinkVertically(animationSpec = expandSpec()) + fadeOut(fadeOutSpec),
+        ) {
+            Column(Modifier.padding(start = Spacing.Lg, end = Spacing.Lg, bottom = Spacing.Lg)) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.Sm),
+                    maxItemsInEachRow = 2,
                 ) {
-                    OTP_KEEP_STOPS.forEachIndexed { index, option ->
-                        ScopeOption(
-                            selected = index == stop,
-                            title = durationLabel(option),
-                            onClick = { stop = index },
-                        )
-                    }
-                }
-                if (!isOn) {
-                    Text(
-                        stringResource(R.string.settings_otp_auto_delete_scope),
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.padding(top = Spacing.Lg, bottom = Spacing.Xs),
-                    )
-                    ScopeOption(
-                        selected = !includeExisting,
-                        title = stringResource(R.string.settings_otp_auto_delete_new_only),
-                        detail = stringResource(R.string.settings_otp_auto_delete_new_only_detail),
-                        onClick = { includeExisting = false },
-                    )
-                    ScopeOption(
-                        selected = includeExisting,
-                        title = stringResource(R.string.settings_otp_auto_delete_existing),
-                        detail = deletedNowText(deletedNow, afterLabel, explainNone = true),
-                        testTag = SettingsTestTags.OTP_AUTO_DELETE_EXISTING,
-                        onClick = { includeExisting = true },
-                    )
-                } else {
-                    deletedNow?.takeIf { it > 0 }?.let {
-                        Text(
-                            deletedNowText(it, afterLabel, explainNone = false),
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(top = Spacing.Lg),
+                    OTP_KEEP_STOPS.forEach { option ->
+                        OtpKeepOption(
+                            label = durationLabel(option),
+                            selected = option == selectedStop,
+                            testTag = SettingsTestTags.otpAutoDeleteStop(option.inWholeHours.toInt()),
+                            onClick = { onAfterChange(option) },
                         )
                     }
                 }
@@ -794,66 +744,70 @@ private fun OtpAutoDeleteDialog(
                     stringResource(R.string.settings_otp_auto_delete_subtitle),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = Spacing.Lg),
+                    modifier = Modifier.padding(top = Spacing.Md),
                 )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onSave(after, includeExisting) },
-                shapes = ButtonDefaults.shapes(),
-            ) {
-                Text(stringResource(if (isOn) R.string.settings_otp_auto_delete_save else R.string.settings_otp_auto_delete_confirm))
-            }
-        },
-        dismissButton = {
-            Row {
-                if (isOn) {
-                    TextButton(
-                        onClick = { onSave(Duration.ZERO, false) },
-                        shapes = ButtonDefaults.shapes(),
-                    ) { Text(stringResource(R.string.settings_otp_auto_delete_turn_off)) }
+                olderCount?.takeIf { it > 0 }?.let { count ->
+                    Text(
+                        text = pluralStringResource(R.plurals.settings_otp_auto_delete_old_now, count, count),
+                        style = MaterialTheme.typography.labelLargeEmphasized,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(top = Spacing.Xs)
+                            .heightIn(min = 48.dp)
+                            .testTag(SettingsTestTags.OTP_AUTO_DELETE_OLD_NOW)
+                            .rowClickable(enabled = !cleaningOlder, onClick = {
+                                cleaningOlder = true
+                                scope.launch {
+                                    withContext(Dispatchers.IO) { onDeleteOlderNow() }
+                                    cleaningOlder = false
+                                    cleanupVersion++
+                                }
+                            })
+                            .padding(vertical = Spacing.Md),
+                    )
                 }
-                TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(R.string.dialog_delete_negative))
-                }
-            }
-        },
-    )
-}
-
-@Composable
-private fun ScopeOption(
-    selected: Boolean,
-    title: String,
-    detail: String? = null,
-    onClick: () -> Unit,
-    testTag: String = "",
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(testTag)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(vertical = Spacing.Xs),
-    ) {
-        RadioButton(selected = selected, onClick = null)
-        Column(modifier = Modifier.padding(start = Spacing.Md)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            if (detail != null) {
-                Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
 }
 
 @Composable
-private fun deletedNowText(count: Int?, afterLabel: String, explainNone: Boolean): String = when {
-    count == null -> stringResource(R.string.settings_otp_auto_delete_counting)
-    count == 0 && explainNone -> stringResource(R.string.settings_otp_auto_delete_none_now, afterLabel)
-    else -> pluralStringResource(R.plurals.settings_otp_auto_delete_deleted_now, count, count, afterLabel)
+private fun OtpKeepOption(
+    label: String,
+    selected: Boolean,
+    testTag: String,
+    onClick: () -> Unit,
+) {
+    val reducedMotion = rememberReducedMotion()
+    val colorSpec = if (reducedMotion) snap<Color>() else quickEffectsSpec()
+    val container by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+        animationSpec = colorSpec,
+        label = "otpKeepContainer",
+    )
+    val content by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = colorSpec,
+        label = "otpKeepContent",
+    )
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.small)
+            .background(container)
+            .selectable(
+                selected = selected,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(bounded = true),
+                role = Role.RadioButton,
+                onClick = onClick,
+            )
+            .heightIn(min = 48.dp)
+            .padding(horizontal = Spacing.Md, vertical = Spacing.Sm)
+            .testTag(testTag),
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
+    }
 }
 
 @Composable

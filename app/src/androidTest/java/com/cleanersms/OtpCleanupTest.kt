@@ -100,6 +100,20 @@ class OtpCleanupTest {
     }
 
     @Test
+    fun deletingOlderOtpsNowProcessesWhatWasKept() {
+        val existingOld = insert("Your OTP is 482913", now - 2 * HOUR)
+        val existingRecent = insert("Your OTP is 771204", now - 10 * MINUTE)
+        AppSettings.setOtpAutoDeleteAfter(context, 1.hours, includeExisting = false, now = now)
+        assertEquals("older OTPs offered for cleanup", 1, OtpCleanupReceiver.countDue(context, 1.hours, since = 0L, now = now))
+
+        AppSettings.setOtpCleanupWatermark(context, 0L)
+        OtpCleanupReceiver.run(context, now)
+
+        assertEquals("old OTP was cleaned up", 0, count(existingOld))
+        assertEquals("recent OTP stays", 1, count(existingRecent))
+    }
+
+    @Test
     fun shorteningTheDurationKeepsTheChosenScope() {
         val existing = insert("Your OTP is 482913", now - 2 * HOUR)
         AppSettings.setOtpAutoDeleteAfter(context, 7.days, includeExisting = false, now = now)

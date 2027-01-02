@@ -1,6 +1,10 @@
 package com.cleanersms
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
@@ -90,6 +94,80 @@ class RemindersScreenTest {
             }
         }
         composeRule.onNodeWithText("No reminders yet").assertIsDisplayed()
+    }
+
+    @Test
+    fun timelineOpensAtTodayWhenPastRemindersExist() {
+        val pastDate = LocalDate.now(zone).minusDays(10)
+        val items = listOf(
+            reminder("past", ReminderKind.PAYMENT, -10, title = "Old bill"),
+            reminder("pay", ReminderKind.PAYMENT, 0, 1479900),
+            reminder("ship", ReminderKind.DELIVERY, 2, title = "Flipkart"),
+        )
+        composeRule.setContent {
+            CleanSmsTheme {
+                RemindersScreen(
+                    reminders = items,
+                    doneIds = emptySet(),
+                    loadFailed = false,
+                    onToggleDone = {},
+                    onOpenReminder = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(RemindersTestTags.group(LocalDate.now(zone))).assertIsDisplayed()
+        composeRule.onNodeWithTag(RemindersTestTags.group(pastDate)).assertDoesNotExist()
+        composeRule.onNodeWithTag(RemindersTestTags.day(LocalDate.now(zone))).assertIsSelected()
+    }
+
+    @Test
+    fun timelineOpensAtMostRecentGroupWhenAllRemindersArePast() {
+        val recentPast = LocalDate.now(zone).minusDays(2)
+        val olderPast = LocalDate.now(zone).minusDays(12)
+        val items = listOf(
+            reminder("older", ReminderKind.PAYMENT, -12, title = "Older bill"),
+            reminder("recent", ReminderKind.PAYMENT, -2, title = "Recent bill"),
+        )
+        composeRule.setContent {
+            CleanSmsTheme {
+                RemindersScreen(
+                    reminders = items,
+                    doneIds = emptySet(),
+                    loadFailed = false,
+                    onToggleDone = {},
+                    onOpenReminder = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(RemindersTestTags.group(recentPast)).assertIsDisplayed()
+        composeRule.onNodeWithTag(RemindersTestTags.group(olderPast)).assertDoesNotExist()
+    }
+
+    @Test
+    fun timelineAnchorsAtTodayAfterRemindersLoad() {
+        val items = listOf(
+            reminder("past", ReminderKind.PAYMENT, -8, title = "Old bill"),
+            reminder("pay", ReminderKind.PAYMENT, 0, 1479900),
+        )
+        var reminders by mutableStateOf<List<Reminder>?>(null)
+        composeRule.setContent {
+            CleanSmsTheme {
+                RemindersScreen(
+                    reminders = reminders,
+                    doneIds = emptySet(),
+                    loadFailed = false,
+                    onToggleDone = {},
+                    onOpenReminder = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { reminders = items }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(RemindersTestTags.group(LocalDate.now(zone))).assertIsDisplayed()
+        composeRule.onNodeWithTag(RemindersTestTags.group(LocalDate.now(zone).minusDays(8))).assertDoesNotExist()
     }
 
     @Test

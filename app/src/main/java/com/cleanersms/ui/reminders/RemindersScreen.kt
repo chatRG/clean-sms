@@ -82,6 +82,17 @@ object RemindersTestTags {
     const val DATE_STRIP = "reminders_date_strip"
     const val LIST = "reminders_list"
     fun day(date: LocalDate) = "reminders_day_$date"
+    fun group(date: LocalDate) = "reminders_group_$date"
+}
+
+/**
+ * Index of the date group the timeline opens on: today's group when there is one, otherwise the
+ * next upcoming group, otherwise the most recent (last) group when every reminder is overdue.
+ */
+internal fun reminderAnchorIndex(dates: List<LocalDate>, today: LocalDate): Int {
+    if (dates.isEmpty()) return 0
+    val next = dates.indexOfFirst { !it.isBefore(today) }
+    return if (next >= 0) next else dates.lastIndex
 }
 
 private sealed interface StripEntry {
@@ -118,6 +129,7 @@ fun RemindersScreen(
     var selectedDateIso by rememberSaveable { mutableStateOf(today.toString()) }
     val selectedDate = LocalDate.parse(selectedDateIso)
     var scrollRequest by remember { mutableIntStateOf(0) }
+    var anchored by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     val ordered = remember(reminders) {
@@ -126,6 +138,7 @@ fun RemindersScreen(
     }
     val active = remember(ordered, doneIds) { ordered.filter { it.id !in doneIds } }
     val groupsByDate = remember(ordered, zone) { ordered.groupBy { dateOf(it.dueAt, zone) } }
+    val dates = remember(groupsByDate) { groupsByDate.keys.sorted() }
     val activeByDate = remember(active, zone) { active.groupBy { dateOf(it.dueAt, zone) } }
     val eventCounts = remember(activeByDate) { activeByDate.mapValues { it.value.size } }
 
@@ -135,10 +148,19 @@ fun RemindersScreen(
 
     LaunchedEffect(scrollRequest) {
         if (scrollRequest > 0) {
-            val dates = groupsByDate.keys.sorted()
             val target = dates.indexOfFirst { !it.isBefore(selectedDate) }
             if (target >= 0) listState.animateScrollToItem(target)
             else if (dates.isNotEmpty()) listState.animateScrollToItem(dates.lastIndex)
+        }
+    }
+
+    // Open the timeline at today (or the next upcoming group) once reminders have arrived. This runs
+    // once per screen instance, so later user scrolling and done toggles are never re-anchored.
+    LaunchedEffect(reminders != null, dates, anchored) {
+        if (!anchored && reminders != null && dates.isNotEmpty()) {
+            selectedDateIso = today.toString()
+            listState.scrollToItem(reminderAnchorIndex(dates, today))
+            anchored = true
         }
     }
 
@@ -176,7 +198,6 @@ fun RemindersScreen(
                         )
                     }
                     else -> {
-                        val dates = groupsByDate.keys.sorted()
                         DateStrip(
                             days = stripDays,
                             selected = selectedDate,
@@ -184,6 +205,7 @@ fun RemindersScreen(
                             locale = locale,
                             onSelect = { date ->
                                 selectedDateIso = date.toString()
+                                anchored = true
                                 scrollRequest++
                             },
                         )
@@ -197,10 +219,10 @@ fun RemindersScreen(
                             contentPadding = PaddingValues(
                                 start = Spacing.Page,
                                 end = Spacing.Page,
-                                top = Spacing.Md,
+                                top = Spacing.Sm,
                                 bottom = 128.dp,
                             ),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.Lg),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.Md),
                         ) {
                             itemsIndexed(dates, key = { _, date -> "date-$date" }) { _, date ->
                                 DateGroup(
@@ -343,7 +365,7 @@ private fun DayChip(
 @Composable
 private fun SummaryRow(count: Int, totalPaise: Long) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = Spacing.Page, end = Spacing.Page, top = Spacing.Md),
+        modifier = Modifier.fillMaxWidth().padding(start = Spacing.Page, end = Spacing.Page, top = Spacing.Sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -385,7 +407,7 @@ private fun DateGroup(
         date == today.plusDays(1) -> stringResource(R.string.reminders_tomorrow)
         else -> date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
     }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+    Row(Modifier.fillMaxWidth().testTag(RemindersTestTags.group(date)), verticalAlignment = Alignment.Top) {
         Column(Modifier.width(64.dp).padding(top = Spacing.Xs), horizontalAlignment = Alignment.Start) {
             Text(
                 date.dayOfMonth.toString(),
@@ -408,7 +430,7 @@ private fun DateGroup(
             }
         }
         Spacer(Modifier.width(Spacing.Md))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.Md)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.Sm)) {
             items.forEach { reminder ->
                 ReminderCard(
                     reminder = reminder,
@@ -429,7 +451,7 @@ private fun ReminderCard(
     onOpenReminder: (Reminder) -> Unit,
 ) {
     val openLabel = stringResource(R.string.reminders_open_content_description, reminder.title)
-    val shape = MaterialTheme.shapes.large
+    val shape = MaterialTheme.shapes.medium
     val (container, content, icon) = reminderVisuals(reminder.kind)
     val tileColor = if (done) MaterialTheme.colorScheme.surfaceContainerHigh else container
     val tileContent = if (done) MaterialTheme.colorScheme.onSurfaceVariant else content
@@ -443,25 +465,25 @@ private fun ReminderCard(
             .clip(shape)
             .rowClickable(onClick = { onOpenReminder(reminder) }, onClickLabel = openLabel),
     ) {
-        Column(Modifier.padding(Spacing.Lg)) {
-            Row(verticalAlignment = Alignment.Top) {
+        Column(Modifier.padding(horizontal = Spacing.Md, vertical = Spacing.Xs)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(tileColor),
+                    Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(tileColor),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         painterResource(icon),
                         contentDescription = null,
                         tint = tileContent,
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
-                Spacer(Modifier.width(Spacing.Md))
+                Spacer(Modifier.width(Spacing.Sm))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             reminder.title,
-                            style = MaterialTheme.typography.titleMediumEmphasized,
+                            style = MaterialTheme.typography.titleSmallEmphasized,
                             color = ink,
                             textDecoration = if (done) TextDecoration.LineThrough else null,
                             maxLines = 1,
@@ -472,7 +494,7 @@ private fun ReminderCard(
                             Spacer(Modifier.width(Spacing.Sm))
                             Text(
                                 formatRupees(amount),
-                                style = MaterialTheme.typography.titleMediumEmphasized.tabular(),
+                                style = MaterialTheme.typography.titleSmallEmphasized.tabular(),
                                 color = ink,
                                 maxLines = 1,
                             )
@@ -480,40 +502,38 @@ private fun ReminderCard(
                     }
                     Text(
                         reminder.detail,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (done) 0.75f else 1f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp),
                     )
                 }
             }
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = Spacing.Md),
-                horizontalArrangement = Arrangement.End,
+                modifier = Modifier.fillMaxWidth().padding(top = Spacing.Xs),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.Sm, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 OutlinedButton(
                     onClick = { onToggleDone(reminder) },
                     shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                    modifier = Modifier.heightIn(min = 40.dp),
+                    contentPadding = PaddingValues(horizontal = Spacing.Md, vertical = 0.dp),
+                    modifier = Modifier.heightIn(min = 32.dp).weight(1f, fill = false),
                 ) {
                     Text(
                         stringResource(if (done) R.string.reminders_restore else R.string.reminders_mark_done),
-                        style = MaterialTheme.typography.labelLargeEmphasized,
+                        style = MaterialTheme.typography.labelMediumEmphasized,
                     )
                 }
-                Spacer(Modifier.width(Spacing.Sm))
                 FilledTonalButton(
                     onClick = { onOpenReminder(reminder) },
                     shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                    modifier = Modifier.heightIn(min = 40.dp),
+                    contentPadding = PaddingValues(horizontal = Spacing.Md, vertical = 0.dp),
+                    modifier = Modifier.heightIn(min = 32.dp),
                 ) {
                     Text(
                         stringResource(R.string.reminders_open),
-                        style = MaterialTheme.typography.labelLargeEmphasized,
+                        style = MaterialTheme.typography.labelMediumEmphasized,
                     )
                 }
             }

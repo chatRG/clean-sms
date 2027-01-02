@@ -272,8 +272,6 @@
         <item>1.0.0</item>
         <item>First release.</item>
     </string-array>
-    <string name="settings_sponsor_title">Sponsor on GitHub</string>
-    <string name="settings_sponsor_subtitle">github.com/sponsors/chatRG</string>
     <string name="settings_backup">Backup</string>
     <string name="settings_backup_subtitle">Save your text messages to a file, or bring them back from one.</string>
     <string-array name="settings_backup_info">

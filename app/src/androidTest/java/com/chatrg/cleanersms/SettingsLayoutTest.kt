@@ -15,7 +15,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.chatrg.cleanersms.ui.legal.LegalDocument
+import com.chatrg.cleanersms.ui.legal.LegalTestTags
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -89,11 +92,45 @@ class SettingsLayoutTest {
     }
 
     @Test
-    fun supportSectionLinksToGitHubSponsors() {
-        ActivityScenario.launch(SettingsActivity::class.java).use {
-            composeRule.onNodeWithTag(SettingsTestTags.SPONSOR).performScrollTo().assertIsDisplayed()
-            composeRule.onNodeWithText("Sponsor on GitHub").assertIsDisplayed()
-            composeRule.onNodeWithText("github.com/sponsors/chatRG").assertIsDisplayed()
+    fun aboutSectionOpensPrivacyPolicyAndTermsInApp() {
+        ActivityScenario.launch<SettingsActivity>(SettingsActivity.intent(context, SettingsSection.ABOUT)).use {
+            composeRule.onNodeWithTag(SettingsTestTags.TERMS).performScrollTo().assertIsDisplayed().performClick()
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag(LegalTestTags.screen(LegalDocument.TERMS)).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag(LegalTestTags.screen(LegalDocument.TERMS)).assertIsDisplayed()
+            composeRule.onNodeWithText(context.getString(R.string.legal_terms_title)).assertIsDisplayed()
+            assertTrue(composeRule.onAllNodesWithText(context.getString(R.string.legal_terms_law_heading)).fetchSemanticsNodes().isNotEmpty())
+            composeRule.onNodeWithContentDescription("Back").performClick()
+
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag(SettingsTestTags.PRIVACY).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag(SettingsTestTags.PRIVACY).performScrollTo().assertIsDisplayed().performClick()
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag(LegalTestTags.screen(LegalDocument.PRIVACY)).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag(LegalTestTags.screen(LegalDocument.PRIVACY)).assertIsDisplayed()
+            composeRule.onNodeWithText(context.getString(R.string.legal_privacy_title)).assertIsDisplayed()
+            assertTrue(composeRule.onAllNodesWithText(context.getString(R.string.legal_privacy_access_heading)).fetchSemanticsNodes().isNotEmpty())
+        }
+    }
+
+    @Test
+    fun legalScreensShowTheirDocumentText() {
+        LegalDocument.entries.forEach { document ->
+            ActivityScenario.launch<LegalActivity>(LegalActivity.intent(context, document)).use {
+                composeRule.waitUntil(5_000) {
+                    composeRule.onAllNodesWithTag(LegalTestTags.screen(document)).fetchSemanticsNodes().isNotEmpty()
+                }
+                composeRule.onNodeWithTag(LegalTestTags.screen(document)).assertIsDisplayed()
+                composeRule.onNodeWithText(context.getString(document.title)).assertIsDisplayed()
+                assertTrue(composeRule.onAllNodesWithText(context.getString(R.string.legal_effective_date)).fetchSemanticsNodes().isNotEmpty())
+                composeRule.onNodeWithContentDescription("Back").assertIsDisplayed()
+            }
+            composeRule.waitUntil(5_000) {
+                composeRule.onAllNodesWithTag(LegalTestTags.screen(document)).fetchSemanticsNodes().isEmpty()
+            }
         }
     }
 }

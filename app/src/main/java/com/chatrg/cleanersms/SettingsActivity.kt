@@ -1,6 +1,5 @@
 package com.chatrg.cleanersms
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -78,13 +77,13 @@ import androidx.compose.ui.text.font.FontFamily as ComposeFontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import com.chatrg.cleanersms.ui.ConnectedChoiceRow
 import com.chatrg.cleanersms.ui.NewDot
 import com.chatrg.cleanersms.ui.adaptive.readableWidth
 import com.chatrg.cleanersms.ui.components.AppIconButton
 import com.chatrg.cleanersms.ui.components.BulletList
 import com.chatrg.cleanersms.ui.components.ScreenHeader
+import com.chatrg.cleanersms.ui.legal.LegalDocument
 import com.chatrg.cleanersms.ui.rowClickable
 import com.chatrg.cleanersms.ui.settings.BackupSection
 import com.chatrg.cleanersms.ui.theme.CleanSmsTheme
@@ -126,14 +125,6 @@ class SettingsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (AppSettings.getFontFamily(this) != appliedFont) recreate() else resumes++
-    }
-
-    internal fun openUrl(url: String) {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-        } catch (_: ActivityNotFoundException) {
-            // A browser is not guaranteed on managed or test devices.
-        }
     }
 
     companion object {
@@ -228,13 +219,10 @@ private fun SettingsActivity.showSettingsContent(section: SettingsSection?) {
                     AppSettings.setOtpAutoDeleteAfter(this, after, includeExisting)
                     OtpCleanupReceiver.request(this)
                 },
-                onTermsClick = { openUrl("https://github.com/chatRG/clean-sms/blob/main/docs/tnc.html") },
-                onPrivacyClick = { openUrl("https://github.com/chatRG/clean-sms/blob/main/docs/privacy-policy.html") },
                 onOpenTrash = { startActivity(TrashActivity.intent(this)) },
                 onOpenBlocked = { startActivity(BlockedActivity.intent(this)) },
                 onOpenStats = { startActivity(Intent(this, StatsActivity::class.java)) },
                 onAllowBackground = { BackgroundAccess.request(this) },
-                onSponsorClick = { openUrl(SPONSOR_URL) },
                 )
             }
         }
@@ -256,7 +244,8 @@ object SettingsTestTags {
     const val BLOCKED = "settings_blocked"
     const val STATS = "settings_stats"
     const val BACKGROUND = "settings_background"
-    const val SPONSOR = "settings_sponsor"
+    const val TERMS = "settings_terms"
+    const val PRIVACY = "settings_privacy"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -286,13 +275,10 @@ private fun SettingsScreen(
     onDeliveryReportsChanged: (Boolean) -> Unit,
     countOtpsDeletedNow: (after: Duration, includeExisting: Boolean) -> Int,
     onOtpAutoDeleteSaved: (after: Duration, includeExisting: Boolean) -> Unit,
-    onTermsClick: () -> Unit,
-    onPrivacyClick: () -> Unit,
     onOpenTrash: () -> Unit,
     onOpenBlocked: () -> Unit,
     onOpenStats: () -> Unit,
     onAllowBackground: () -> Unit,
-    onSponsorClick: () -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -397,16 +383,6 @@ private fun SettingsScreen(
                                 onClick = { onOpenSection(SettingsSection.BACKUP) },
                             )
                         }
-                        SettingsLabel(stringResource(R.string.settings_group_support), topPadding = Spacing.Xl)
-                        SettingsGroup {
-                            SettingsActivityMenuRow(
-                                icon = R.drawable.ic_favorite,
-                                title = stringResource(R.string.settings_sponsor_title),
-                                summary = stringResource(R.string.settings_sponsor_subtitle),
-                                testTag = SettingsTestTags.SPONSOR,
-                                onClick = onSponsorClick,
-                            )
-                        }
                         SettingsLabel(stringResource(R.string.settings_group_about), topPadding = Spacing.Xl)
                         SettingsGroup {
                             SettingsSectionMenuRow(
@@ -477,6 +453,7 @@ private fun SettingsScreen(
                     }
                     SettingsSection.BACKUP -> Column(Modifier.padding(top = Spacing.Sm)) { BackupSection() }
                     SettingsSection.ABOUT -> {
+                        val context = LocalContext.current
                         SettingsGroup {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -491,9 +468,13 @@ private fun SettingsScreen(
                             }
                         }
                         SettingsDivider()
-                        SettingsLink(stringResource(R.string.settings_terms), onTermsClick)
+                        SettingsLink(stringResource(R.string.settings_terms), SettingsTestTags.TERMS) {
+                            context.startActivity(LegalActivity.intent(context, LegalDocument.TERMS))
+                        }
                         SettingsDivider()
-                        SettingsLink(stringResource(R.string.settings_privacy), onPrivacyClick)
+                        SettingsLink(stringResource(R.string.settings_privacy), SettingsTestTags.PRIVACY) {
+                            context.startActivity(LegalActivity.intent(context, LegalDocument.PRIVACY))
+                        }
                         Text(
                             stringResource(R.string.settings_trademark_notice),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -642,8 +623,6 @@ private fun Releases(currentVersion: String) {
         }
     }
 }
-
-private const val SPONSOR_URL = "https://github.com/sponsors/chatRG"
 
 /** The header's What's new: this version's changes. Opening it clears the dots that led here after an update. */
 @Composable
@@ -1115,13 +1094,14 @@ private fun SettingsDivider() {
 }
 
 @Composable
-private fun SettingsLink(text: String, onClick: () -> Unit) {
+private fun SettingsLink(text: String, testTag: String, onClick: () -> Unit) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
+            .testTag(testTag)
             .rowClickable(onClick = onClick)
             .padding(vertical = Spacing.Lg),
     )

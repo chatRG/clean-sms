@@ -1,5 +1,6 @@
 package com.cleanersms.ui.spam
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +21,9 @@ import androidx.compose.ui.unit.dp
 import com.cleanersms.R
 import com.cleanersms.classifier.SpamWarning
 import com.cleanersms.ui.theme.Spacing
+import com.cleanersms.ui.theme.SpamDangerContainer
+import com.cleanersms.ui.theme.SpamDangerContent
+import com.cleanersms.ui.theme.SpamDangerOutline
 
 /**
  * Compact, non-destructive warning shown at the top of a conversation when the local hybrid
@@ -33,11 +37,11 @@ fun SuspectedSpamBanner(
     modifier: Modifier = Modifier,
     dismissModifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
     Surface(
-        color = colors.errorContainer,
-        contentColor = colors.onErrorContainer,
+        color = SpamDangerContainer,
+        contentColor = SpamDangerContent,
         shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, SpamDangerOutline),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
@@ -47,7 +51,7 @@ fun SuspectedSpamBanner(
             Icon(
                 painterResource(R.drawable.ic_warning),
                 contentDescription = null,
-                tint = colors.onErrorContainer,
+                tint = SpamDangerContent,
                 modifier = Modifier.size(18.dp),
             )
             Column(
@@ -58,15 +62,17 @@ fun SuspectedSpamBanner(
                 Text(
                     stringResource(R.string.spam_suspected),
                     style = MaterialTheme.typography.labelLarge,
+                    color = SpamDangerContent,
                 )
                 Text(
                     spamReasonText(warning.reasons),
                     style = MaterialTheme.typography.bodySmall,
+                    color = SpamDangerContent,
                 )
             }
             TextButton(
                 onClick = onDismiss,
-                colors = ButtonDefaults.textButtonColors(contentColor = colors.onErrorContainer),
+                colors = ButtonDefaults.textButtonColors(contentColor = SpamDangerContent),
                 modifier = dismissModifier,
             ) {
                 Text(stringResource(R.string.spam_looks_fine))
@@ -78,10 +84,9 @@ fun SuspectedSpamBanner(
 /** Subtle pill on an inbox row whose latest received message is suspected spam. */
 @Composable
 fun SuspectedSpamBadge(modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
     Surface(
-        color = colors.errorContainer,
-        contentColor = colors.onErrorContainer,
+        color = SpamDangerContainer,
+        contentColor = SpamDangerContent,
         shape = MaterialTheme.shapes.extraSmall,
         modifier = modifier,
     ) {
@@ -92,12 +97,13 @@ fun SuspectedSpamBadge(modifier: Modifier = Modifier) {
             Icon(
                 painterResource(R.drawable.ic_warning),
                 contentDescription = null,
-                tint = colors.onErrorContainer,
+                tint = SpamDangerContent,
                 modifier = Modifier.size(10.dp),
             )
             Text(
                 stringResource(R.string.spam_suspected),
                 style = MaterialTheme.typography.labelSmall,
+                color = SpamDangerContent,
                 modifier = Modifier.padding(start = Spacing.Xxs),
             )
         }

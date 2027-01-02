@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.praveenpuglia.cleansms.baselineprofile"
+    namespace = "com.chatrg.cleanersms.baselineprofile"
     compileSdk {
         // Compose 1.13 (BOM 2026.12) needs the 37.1 platform
         version = release(37) { minorApiLevel = 1 }

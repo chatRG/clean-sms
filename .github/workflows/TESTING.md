@@ -64,10 +64,10 @@ git tag v1.0.0
 git push origin v1.0.0
 
 # 3. Monitor the build
-# Go to: https://github.com/praveenpuglia/clean-sms/actions
+# Go to: https://github.com/chatRG/clean-sms/actions
 
 # 4. Check the release
-# Go to: https://github.com/praveenpuglia/clean-sms/releases
+# Go to: https://github.com/chatRG/clean-sms/releases
 ```
 
 ## What to Watch For

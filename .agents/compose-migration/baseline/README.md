@@ -26,12 +26,12 @@ This directory records the View-based UI regression baseline used before Compose
 The one-time capture used a fully empty emulator SMS provider, not merely an app-data reset:
 
 ```bash
-adb shell cmd role remove-role-holder android.app.role.SMS com.praveenpuglia.cleansms 0
-adb shell pm clear com.praveenpuglia.cleansms
+adb shell cmd role remove-role-holder android.app.role.SMS com.chatrg.cleanersms 0
+adb shell pm clear com.chatrg.cleanersms
 adb shell pm clear com.android.providers.telephony
 adb reboot
 ./gradlew installDebug
-adb shell am start -n com.praveenpuglia.cleansms/.MainActivity
+adb shell am start -n com.chatrg.cleanersms/.MainActivity
 ```
 
 Clearing the telephony provider is destructive to every SMS/MMS row on that emulator. It must only be used on a disposable emulator. It is not part of ordinary migration verification.
@@ -44,8 +44,8 @@ The debug receiver can now clear only its own rows without immediately reseeding
 
 ```bash
 adb shell am broadcast \
-  -n com.praveenpuglia.cleansms/.DebugSeedReceiver \
-  -a com.praveenpuglia.cleansms.DEBUG_SEED \
+  -n com.chatrg.cleanersms/.DebugSeedReceiver \
+  -a com.chatrg.cleanersms.DEBUG_SEED \
   --ez clear true \
   --ez seed false
 ```
@@ -53,11 +53,11 @@ adb shell am broadcast \
 Seed or reseed after onboarding:
 
 ```bash
-adb shell cmd role add-role-holder android.app.role.SMS com.praveenpuglia.cleansms 0
-adb shell pm grant com.praveenpuglia.cleansms android.permission.WRITE_CONTACTS
+adb shell cmd role add-role-holder android.app.role.SMS com.chatrg.cleanersms 0
+adb shell pm grant com.chatrg.cleanersms android.permission.WRITE_CONTACTS
 adb shell am broadcast \
-  -n com.praveenpuglia.cleansms/.DebugSeedReceiver \
-  -a com.praveenpuglia.cleansms.DEBUG_SEED
+  -n com.chatrg.cleanersms/.DebugSeedReceiver \
+  -a com.chatrg.cleanersms.DEBUG_SEED
 ```
 
 The receiver performs provider/contact work synchronously and took roughly nine seconds on this AVD. Do not force-stop the app until the broadcast reports completion.

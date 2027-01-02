@@ -195,7 +195,7 @@ jobs:
         uses: r0adkll/upload-google-play@v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.SERVICE_ACCOUNT_JSON }}
-          packageName: com.praveenpuglia.cleansms
+          packageName: com.chatrg.cleanersms
           releaseFiles: CleanSMS-v${{ steps.version.outputs.version }}.aab
           tracks: ${{ inputs.play }}
           whatsNewDirectory: whatsnew

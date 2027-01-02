@@ -40,7 +40,6 @@ class AndroidBoundaryTest {
     fun restoreStablePreferences() {
         settings.edit().clear().putBoolean("onboarding_completed", true).commit()
         AppSettings.setThemeMode(context, AppSettings.THEME_DARK)
-        AppSettings.setFontFamily(context, AppSettings.FontFamily.SANS_SERIF)
         categories.edit().clear().commit()
         runCatching {
             context.contentResolver.delete(
@@ -54,18 +53,17 @@ class AndroidBoundaryTest {
     @Test
     fun settingsDefaultsRoundTripAndLegacyTabNamesMigrate() {
         assertEquals(AppSettings.THEME_SYSTEM, AppSettings.getThemeMode(context))
-        assertEquals(AppSettings.DefaultTab.OTP, AppSettings.getDefaultTab(context))
-        assertEquals(AppSettings.FontFamily.SANS_SERIF, AppSettings.getFontFamily(context))
+        assertEquals(AppSettings.DefaultTab.ALL, AppSettings.getDefaultTab(context))
         assertTrue(AppSettings.getPromoNotificationsEnabled(context))
-        assertFalse(AppSettings.getAllTabEnabled(context))
+        assertTrue(AppSettings.getAllTabEnabled(context))
 
         AppSettings.setThemeMode(context, AppSettings.THEME_LIGHT)
-        AppSettings.setFontFamily(context, AppSettings.FontFamily.MONOSPACE)
         AppSettings.setPromoNotificationsEnabled(context, false)
-        AppSettings.setAllTabEnabled(context, true)
+        AppSettings.setAllTabEnabled(context, false)
         assertEquals(AppSettings.THEME_LIGHT, AppSettings.getThemeMode(context))
-        assertEquals(AppSettings.FontFamily.MONOSPACE, AppSettings.getFontFamily(context))
         assertFalse(AppSettings.getPromoNotificationsEnabled(context))
+        assertFalse(AppSettings.getAllTabEnabled(context))
+        AppSettings.setAllTabEnabled(context, true)
         assertTrue(AppSettings.getAllTabEnabled(context))
 
         mapOf(
@@ -83,7 +81,7 @@ class AndroidBoundaryTest {
         }
 
         settings.edit().putInt("default_tab", Int.MAX_VALUE).commit()
-        assertEquals(AppSettings.DefaultTab.OTP, AppSettings.getDefaultTab(context))
+        assertEquals(AppSettings.DefaultTab.ALL, AppSettings.getDefaultTab(context))
     }
 
     @Test

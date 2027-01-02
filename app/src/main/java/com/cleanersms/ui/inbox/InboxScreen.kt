@@ -72,7 +72,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -157,7 +156,7 @@ import com.cleanersms.ui.rememberLocale
 import com.cleanersms.ui.rememberShowSimBadge
 import com.cleanersms.ui.rowClickable
 import com.cleanersms.ui.search.SearchBarLayout
-import com.cleanersms.ui.theme.GoogleSansCode
+import com.cleanersms.ui.theme.Allo
 import com.cleanersms.ui.theme.Spacing
 import java.time.LocalDate
 import androidx.compose.ui.geometry.Offset
@@ -302,7 +301,7 @@ fun InboxScreen(
     val groupNotice = showGroupNotice && !searchMode && !permissionRequired && remember(allThreads) { allThreads.any { it.threadIds.size > 1 } }
 
     Surface(color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             if (searchMode) {
                 // Search now lives in the bottom bar; the chip leads the results area.
                 UnreadFilterChip(unreadOnly, onUnreadOnlyChange)
@@ -1122,7 +1121,7 @@ private fun OtpList(
                                     Text(
                                         code,
                                         style = MaterialTheme.typography.titleMediumEmphasized.copy(
-                                            fontFamily = GoogleSansCode,
+                                            fontFamily = Allo,
                                             fontFeatureSettings = "tnum",
                                         ),
                                         letterSpacing = OtpCodeLetterSpacing, // digits read as a code, not a number

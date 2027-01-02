@@ -7,7 +7,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.cleanersms.ui.theme.CleanSmsTheme
-import com.cleanersms.ui.theme.GoogleSansFlex
+import com.cleanersms.ui.theme.Allo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -29,8 +29,8 @@ class ThemeFontsTest {
         var bold = 0
         composeRule.setContent {
             val measurer = rememberTextMeasurer()
-            regular = measurer.measure("Messages", TextStyle(fontFamily = GoogleSansFlex, fontWeight = FontWeight.Normal)).size.width
-            bold = measurer.measure("Messages", TextStyle(fontFamily = GoogleSansFlex, fontWeight = FontWeight.Bold)).size.width
+            regular = measurer.measure("Messages", TextStyle(fontFamily = Allo, fontWeight = FontWeight.Normal)).size.width
+            bold = measurer.measure("Messages", TextStyle(fontFamily = Allo, fontWeight = FontWeight.Bold)).size.width
         }
         composeRule.waitForIdle()
         assertTrue("bold $bold should be wider than regular $regular", bold > regular)

@@ -82,7 +82,6 @@ class ThreadDetailActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        FontThemeHelper.apply(this)
         AppCompatDelegate.setDefaultNightMode(AppSettings.getThemeMode(this))
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

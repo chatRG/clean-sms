@@ -73,7 +73,6 @@ import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily as ComposeFontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -87,8 +86,6 @@ import com.cleanersms.ui.legal.LegalDocument
 import com.cleanersms.ui.rowClickable
 import com.cleanersms.ui.settings.BackupSection
 import com.cleanersms.ui.theme.CleanSmsTheme
-import com.cleanersms.ui.theme.GoogleSansCode
-import com.cleanersms.ui.theme.GoogleSansFlex
 import com.cleanersms.ui.theme.Spacing
 import com.cleanersms.ui.useSlideTransitions
 import kotlinx.coroutines.Dispatchers
@@ -99,7 +96,6 @@ import kotlin.time.Duration.Companion.hours
 
 /** Settings' own screens, in the order the main one lists them. */
 enum class SettingsSection(@param:StringRes val title: Int, @param:DrawableRes val icon: Int) {
-    APPEARANCE(R.string.settings_appearance, R.drawable.ic_palette),
     INBOX(R.string.settings_inbox, R.drawable.ic_inbox),
     NOTIFICATIONS(R.string.settings_notifications, R.drawable.ic_notifications),
     BACKUP(R.string.settings_backup, R.drawable.ic_backup_restore),
@@ -110,21 +106,18 @@ enum class SettingsSection(@param:StringRes val title: Int, @param:DrawableRes v
 class SettingsActivity : AppCompatActivity() {
     /** Goes up on every return here, to re-read what another settings screen may have changed. */
     internal var resumes by mutableIntStateOf(0)
-    private var appliedFont: AppSettings.FontFamily? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        FontThemeHelper.apply(this)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         useSlideTransitions()
         WhatsNew.load(this)
-        appliedFont = AppSettings.getFontFamily(this)
         showSettingsContent(SettingsSection.entries.find { it.name == intent.getStringExtra(EXTRA_SECTION) })
     }
 
     override fun onResume() {
         super.onResume()
-        if (AppSettings.getFontFamily(this) != appliedFont) recreate() else resumes++
+        resumes++
     }
 
     companion object {
@@ -138,9 +131,6 @@ class SettingsActivity : AppCompatActivity() {
 private fun SettingsActivity.showSettingsContent(section: SettingsSection?) {
     setContent {
         var themeMode by remember(resumes) { mutableIntStateOf(AppSettings.getThemeMode(this)) }
-        var fontFamily by remember(resumes) { mutableStateOf(AppSettings.getFontFamily(this)) }
-        var defaultTab by remember(resumes) { mutableStateOf(AppSettings.getDefaultTab(this)) }
-        var allTabEnabled by remember(resumes) { mutableStateOf(AppSettings.getAllTabEnabled(this)) }
         var promoNotificationsEnabled by remember(resumes) {
             mutableStateOf(AppSettings.getPromoNotificationsEnabled(this))
         }
@@ -155,9 +145,6 @@ private fun SettingsActivity.showSettingsContent(section: SettingsSection?) {
                 section = section,
                 onOpenSection = { startActivity(SettingsActivity.intent(this, it)) },
                 themeMode = themeMode,
-                fontFamily = fontFamily,
-                defaultTab = defaultTab,
-                allTabEnabled = allTabEnabled,
                 groupSenders = groupSenders,
                 promoNotificationsEnabled = promoNotificationsEnabled,
                 showSenderLogos = showSenderLogos,
@@ -170,25 +157,6 @@ private fun SettingsActivity.showSettingsContent(section: SettingsSection?) {
                     themeMode = selected
                     AppSettings.setThemeMode(this, selected)
                     AppCompatDelegate.setDefaultNightMode(selected)
-                },
-                onFontSelected = { selected ->
-                    if (selected != fontFamily) {
-                        fontFamily = selected
-                        AppSettings.setFontFamily(this, selected)
-                        recreate()
-                    }
-                },
-                onDefaultTabSelected = { selected ->
-                    defaultTab = selected
-                    AppSettings.setDefaultTab(this, selected)
-                },
-                onAllTabChanged = { enabled ->
-                    allTabEnabled = enabled
-                    AppSettings.setAllTabEnabled(this, enabled)
-                    if (!enabled && defaultTab == AppSettings.DefaultTab.ALL) {
-                        defaultTab = AppSettings.DefaultTab.OTP
-                        AppSettings.setDefaultTab(this, AppSettings.DefaultTab.OTP)
-                    }
                 },
                 onGroupSendersChanged = { enabled ->
                     groupSenders = enabled
@@ -229,8 +197,6 @@ private fun SettingsActivity.showSettingsContent(section: SettingsSection?) {
 }
 
 object SettingsTestTags {
-    const val DEFAULT_TAB = "settings_default_tab"
-    const val ALL_TAB = "settings_all_tab"
     const val GROUP_SENDERS = "settings_group_senders"
     const val PROMO_NOTIFICATIONS = "settings_promo_notifications"
     const val SENDER_LOGOS = "settings_sender_logos"
@@ -254,9 +220,6 @@ private fun SettingsScreen(
     section: SettingsSection?,
     onOpenSection: (SettingsSection) -> Unit,
     themeMode: Int,
-    fontFamily: AppSettings.FontFamily,
-    defaultTab: AppSettings.DefaultTab,
-    allTabEnabled: Boolean,
     groupSenders: Boolean,
     promoNotificationsEnabled: Boolean,
     showSenderLogos: Boolean,
@@ -266,9 +229,6 @@ private fun SettingsScreen(
     versionName: String,
     onBack: () -> Unit,
     onThemeSelected: (Int) -> Unit,
-    onFontSelected: (AppSettings.FontFamily) -> Unit,
-    onDefaultTabSelected: (AppSettings.DefaultTab) -> Unit,
-    onAllTabChanged: (Boolean) -> Unit,
     onGroupSendersChanged: (Boolean) -> Unit,
     onPromoNotificationsChanged: (Boolean) -> Unit,
     onShowSenderLogosChanged: (Boolean) -> Unit,
@@ -306,10 +266,6 @@ private fun SettingsScreen(
             ) {
                 when (section) {
                     null -> {
-                        val appearanceSummary = stringResource(
-                            if (showSenderLogos) R.string.settings_summary_appearance_on else R.string.settings_summary_appearance_off,
-                            stringResource(themeOptions.first { it.mode == themeMode }.label),
-                        )
                         val notificationsSummary = stringResource(
                             R.string.settings_summary_pair,
                             stringResource(
@@ -322,18 +278,23 @@ private fun SettingsScreen(
                             ),
                         )
                         SettingsLabel(stringResource(R.string.settings_group_app), topPadding = 0.dp)
-                        SettingsGroup {
-                            SettingsSectionMenuRow(
-                                entry = SettingsSection.APPEARANCE,
-                                summary = appearanceSummary,
-                                onClick = { onOpenSection(SettingsSection.APPEARANCE) },
-                            )
+                        ThemeSelector(themeMode, onThemeSelected)
+                        Column(Modifier.padding(top = Spacing.Md)) {
+                            SettingsGroup {
+                                SettingsSwitchRow(
+                                    title = stringResource(R.string.settings_sender_logos_title),
+                                    subtitle = stringResource(R.string.settings_sender_logos_subtitle),
+                                    checked = showSenderLogos,
+                                    testTag = SettingsTestTags.SENDER_LOGOS,
+                                    onCheckedChange = onShowSenderLogosChanged,
+                                )
+                            }
                         }
                         SettingsLabel(stringResource(R.string.settings_group_messages), topPadding = Spacing.Xl)
                         SettingsGroup {
                             SettingsSectionMenuRow(
                                 entry = SettingsSection.INBOX,
-                                summary = stringResource(R.string.settings_summary_opens_on, stringResource(defaultTab.labelResource())),
+                                summary = stringResource(R.string.settings_summary_opens_on, stringResource(R.string.tab_all)),
                                 onClick = { onOpenSection(SettingsSection.INBOX) },
                             )
                             SettingsRowDivider()
@@ -393,33 +354,8 @@ private fun SettingsScreen(
                         }
                         Column(Modifier.padding(top = Spacing.Xl)) { DebugSettings.Content() }
                     }
-                    SettingsSection.APPEARANCE -> {
-                        SettingsLabel(stringResource(R.string.settings_theme_label), topPadding = Spacing.Sm)
-                        ThemeSelector(themeMode, onThemeSelected)
-                        SettingsLabel(stringResource(R.string.settings_font_label), topPadding = Spacing.Lg)
-                        FontSelector(fontFamily, onFontSelected)
-                        SettingsGroup {
-                            SettingsSwitchRow(
-                                title = stringResource(R.string.settings_sender_logos_title),
-                                subtitle = stringResource(R.string.settings_sender_logos_subtitle),
-                                checked = showSenderLogos,
-                                testTag = SettingsTestTags.SENDER_LOGOS,
-                                onCheckedChange = onShowSenderLogosChanged,
-                            )
-                        }
-                    }
                     SettingsSection.INBOX -> {
                         SettingsGroup {
-                            DefaultTabRow(defaultTab, allTabEnabled, onDefaultTabSelected)
-                            SettingsRowDivider()
-                            SettingsSwitchRow(
-                                title = stringResource(R.string.settings_all_tab_title),
-                                subtitle = stringResource(R.string.settings_all_tab_subtitle),
-                                checked = allTabEnabled,
-                                testTag = SettingsTestTags.ALL_TAB,
-                                onCheckedChange = onAllTabChanged,
-                            )
-                            SettingsRowDivider()
                             SettingsSwitchRow(
                                 title = stringResource(R.string.settings_group_senders_title),
                                 subtitle = stringResource(R.string.settings_group_senders_subtitle),
@@ -714,63 +650,8 @@ private fun ThemeSelector(selectedMode: Int, onSelected: (Int) -> Unit) {
     }
 }
 
-@Composable
-private fun FontSelector(
-    selectedFont: AppSettings.FontFamily,
-    onSelected: (AppSettings.FontFamily) -> Unit,
-) {
-    val labels = AppSettings.FontFamily.entries.associateWith { stringResource(it.labelResource()) }
-    ConnectedChoiceRow(
-        options = AppSettings.FontFamily.entries,
-        selected = selectedFont,
-        onSelected = onSelected,
-        itemModifier = { font ->
-            Modifier.semantics { contentDescription = labels.getValue(font) }
-        },
-    ) { font, _ ->
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Spacing.Xxs),
-        ) {
-            Text(
-                text = stringResource(R.string.settings_font_sample),
-                fontFamily = when (font) {
-                    AppSettings.FontFamily.SANS_SERIF -> GoogleSansFlex
-                    AppSettings.FontFamily.MONOSPACE -> GoogleSansCode
-                    AppSettings.FontFamily.SYSTEM -> ComposeFontFamily.SansSerif
-                },
-                maxLines = 1,
-            )
-            Text(
-                text = labels.getValue(font),
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-            )
-        }
-    }
-    Spacer(Modifier.height(Spacing.Sm))
-}
-
-@Composable
-private fun DefaultTabRow(
-    selectedTab: AppSettings.DefaultTab,
-    allTabEnabled: Boolean,
-    onSelected: (AppSettings.DefaultTab) -> Unit,
-) {
-    SettingsDropdownRow(
-        title = stringResource(R.string.settings_default_tab),
-        subtitle = null,
-        selectedLabel = stringResource(selectedTab.labelResource()),
-        options = (listOf(AppSettings.DefaultTab.ALL) + AppSettings.DefaultTab.entries.filterNot { it == AppSettings.DefaultTab.ALL })
-            .filter { it != AppSettings.DefaultTab.ALL || allTabEnabled }
-            .map { it to stringResource(it.labelResource()) },
-        testTag = SettingsTestTags.DEFAULT_TAB,
-        onSelected = onSelected,
-    )
-}
-
 /** Slider stops: short enough for one-off codes, long enough to look one up again. */
-private val OTP_KEEP_STOPS = listOf(1.hours, 2.hours, 3.hours, 6.hours, 12.hours, 1.days, 2.days, 3.days, 5.days, 7.days, 14.days, 30.days)
+private val OTP_KEEP_STOPS = listOf(12.hours, 1.days, 7.days, 30.days)
 
 @Composable
 private fun OtpAutoDeleteRow(
@@ -1107,21 +988,4 @@ private fun SettingsLink(text: String, testTag: String, onClick: () -> Unit) {
     )
 }
 
-@StringRes
-private fun AppSettings.DefaultTab.labelResource(): Int = when (this) {
-    AppSettings.DefaultTab.ALL -> R.string.tab_all
-    AppSettings.DefaultTab.OTP -> R.string.tab_otp
-    AppSettings.DefaultTab.PERSONAL -> R.string.category_personal
-    AppSettings.DefaultTab.TRANSACTIONAL -> R.string.category_transactions
-    AppSettings.DefaultTab.SERVICE -> R.string.category_service
-    AppSettings.DefaultTab.PROMOTIONAL -> R.string.category_promotions
-    AppSettings.DefaultTab.GOVERNMENT -> R.string.category_government
-}
-
-@StringRes
-private fun AppSettings.FontFamily.labelResource(): Int = when (this) {
-    AppSettings.FontFamily.SANS_SERIF -> R.string.settings_font_sans_serif
-    AppSettings.FontFamily.MONOSPACE -> R.string.settings_font_monospace
-    AppSettings.FontFamily.SYSTEM -> R.string.settings_font_system
-}
 

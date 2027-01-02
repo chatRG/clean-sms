@@ -7,6 +7,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.updateTransition
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -54,6 +55,8 @@ import com.cleanersms.ui.ComposeFab
 import com.cleanersms.ui.MainNavigationBar
 import com.cleanersms.ui.MainTab
 import com.cleanersms.ui.components.AppIconButton
+import com.cleanersms.ui.glassBorderColor
+import com.cleanersms.ui.glassSurfaceColor
 import com.cleanersms.ui.inbox.MainInboxTestTags
 import com.cleanersms.ui.theme.Spacing
 import kotlinx.coroutines.delay
@@ -111,8 +114,9 @@ fun BottomSearchBar(
     Surface(
         modifier = modifier.height(SearchBarLayout.Height).testTag(MainInboxTestTags.SEARCH_BAR),
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = glassSurfaceColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, glassBorderColor()),
         tonalElevation = 0.dp,
         shadowElevation = 6.dp,
     ) {

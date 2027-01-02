@@ -28,7 +28,6 @@ class StatsActivity : AppCompatActivity() {
     private var loadFailed by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        FontThemeHelper.apply(this)
         AppCompatDelegate.setDefaultNightMode(AppSettings.getThemeMode(this))
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

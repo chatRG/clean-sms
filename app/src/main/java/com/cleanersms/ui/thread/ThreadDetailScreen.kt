@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -307,8 +306,7 @@ fun ThreadDetailScreen(
                 Modifier
                     .fillMaxHeight()
                     .readableWidth()
-                    .safeDrawingPadding()
-                    .imePadding(),
+                    .safeDrawingPadding(),
             ) {
                 ThreadHeader(
                     contactName = contactName,

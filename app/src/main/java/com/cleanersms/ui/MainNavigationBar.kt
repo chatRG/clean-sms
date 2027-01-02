@@ -1,6 +1,7 @@
 package com.cleanersms.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -57,8 +58,9 @@ fun MainNavigationBar(
     Surface(
         modifier = modifier,
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = glassSurfaceColor(),
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        border = BorderStroke(1.dp, glassBorderColor()),
         tonalElevation = 0.dp,
         shadowElevation = 6.dp,
     ) {
@@ -218,3 +220,11 @@ private fun MessagesIcon(selected: MainTab) {
 }
 
 
+
+/** Translucent "glass" fill shared by the floating bottom controls. */
+@Composable
+fun glassSurfaceColor(): Color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.78f)
+
+/** Thin light-catching rim that sells the glass edge without a hard outline. */
+@Composable
+fun glassBorderColor(): Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)

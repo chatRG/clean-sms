@@ -44,7 +44,6 @@ class BlockedActivity : AppCompatActivity() {
     private val snackbarHostState = SnackbarHostState()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        FontThemeHelper.apply(this)
         AppCompatDelegate.setDefaultNightMode(AppSettings.getThemeMode(this))
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

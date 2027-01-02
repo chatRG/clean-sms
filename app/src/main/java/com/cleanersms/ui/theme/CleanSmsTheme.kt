@@ -9,33 +9,25 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.cleanersms.AppSettings
 import com.cleanersms.R
 
 @Composable
 fun CleanSmsTheme(content: @Composable () -> Unit) {
-    val context = LocalContext.current
     // One fixed brand blue scheme everywhere (app, notification, icon) instead of a wallpaper accent
     // that can clash with the fixed brand assets.
     val colors = if (isSystemInDarkTheme()) CleanSmsDarkColors else CleanSmsLightColors
-    val fontFamily = when (AppSettings.getFontFamily(context)) {
-        AppSettings.FontFamily.SANS_SERIF -> GoogleSansFlex
-        AppSettings.FontFamily.MONOSPACE -> GoogleSansCode
-        AppSettings.FontFamily.SYSTEM -> FontFamily.SansSerif
-    }
 
     MaterialExpressiveTheme(
         colorScheme = colors,
         // Springy, slightly overshooting motion for every component and for our own animations
         motionScheme = MotionScheme.expressive(),
         shapes = CleanSmsShapes,
-        typography = Typography().withEmphasis().withFontFamily(fontFamily),
+        typography = Typography().withEmphasis().withFontFamily(Allo),
     ) {
         // Semantic money roles derived from the active scheme; see MoneyColors.
         CompositionLocalProvider(LocalMoneyColors provides remember(colors) { moneyColorsFor(colors) }) {
@@ -67,8 +59,8 @@ private fun variableFamily(resId: Int, weights: IntRange) = FontFamily(
     },
 )
 
-val GoogleSansFlex = variableFamily(R.font.google_sans_flex, 100..900)
-val GoogleSansCode = variableFamily(R.font.google_sans_code, 300..800)
+/** Allo (OFL-1.1): the one UI typeface, variable in weight, optical size and roundness. */
+val Allo = variableFamily(R.font.allo_variable, 100..900)
 
 /**
  * Defines every emphasized style from its regular one. A passed-in Typography() keeps emphasized styles equal to

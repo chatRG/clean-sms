@@ -101,20 +101,17 @@ class MainActivity : AppCompatActivity() {
 
     private var onboardingUiState by mutableStateOf(OnboardingUiState())
     private var lastAppliedAllTabEnabled: Boolean = false
-    private var lastAppliedFontFamily: AppSettings.FontFamily = AppSettings.FontFamily.SANS_SERIF
     private var permissionRequired by mutableStateOf(false)
     private var showOnboarding by mutableStateOf(true)
     private var promoMuted by mutableStateOf(false)
     private var showGroupNotice by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        FontThemeHelper.apply(this)
         AppCompatDelegate.setDefaultNightMode(AppSettings.getThemeMode(this))
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
         lastAppliedAllTabEnabled = AppSettings.getAllTabEnabled(this)
-        lastAppliedFontFamily = AppSettings.getFontFamily(this)
         inbox.configure(lastAppliedAllTabEnabled, AppSettings.getDefaultTab(this))
 
         WhatsNew.load(this)
@@ -159,8 +156,7 @@ class MainActivity : AppCompatActivity() {
         // Re-check after potential default change
         setupDefaultSmsUi()
         // If the All-tab preference changed in Settings, simplest path is to rebuild the activity.
-        if (AppSettings.getAllTabEnabled(this) != lastAppliedAllTabEnabled ||
-            AppSettings.getFontFamily(this) != lastAppliedFontFamily) {
+        if (AppSettings.getAllTabEnabled(this) != lastAppliedAllTabEnabled) {
             recreate()
             return
         }

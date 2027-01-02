@@ -62,7 +62,6 @@ class PhaseZeroUiRegressionTest {
         ensureSetUpAsDefault()
         prefs.edit().putBoolean("onboarding_completed", true).commit()
         AppSettings.setThemeMode(context, AppSettings.THEME_DARK)
-        AppSettings.setFontFamily(context, AppSettings.FontFamily.SANS_SERIF)
     }
 
     @Test
@@ -89,10 +88,8 @@ class PhaseZeroUiRegressionTest {
     }
 
     @Test
-    fun settingsPersistAndDisablingAllRepairsTheDefaultTab() {
-        AppSettings.setAllTabEnabled(context, true)
-        AppSettings.setDefaultTab(context, AppSettings.DefaultTab.ALL)
-        AppSettings.setTabOrder(context, emptyList())
+    fun settingsPersistAndInboxNoLongerShowsRemovedTabControls() {
+        prefs.edit().remove("all_tab_enabled").remove("default_tab").remove("tab_order").commit()
         AppSettings.setPromoNotificationsEnabled(context, true)
 
         ActivityScenario.launch<SettingsActivity>(SettingsActivity.intent(context, SettingsSection.NOTIFICATIONS)).use {
@@ -100,17 +97,16 @@ class PhaseZeroUiRegressionTest {
             composeRule.onNodeWithTag(SettingsTestTags.PROMO_NOTIFICATIONS).assertIsOff()
         }
         ActivityScenario.launch<SettingsActivity>(SettingsActivity.intent(context, SettingsSection.INBOX)).use {
-            composeRule.onNodeWithTag(SettingsTestTags.ALL_TAB).assertIsOn()
-            composeRule.onNodeWithTag(SettingsTestTags.DEFAULT_TAB).assertTextContains("All")
-            composeRule.onNodeWithTag(SettingsTestTags.ALL_TAB).performScrollTo().performClick()
-            composeRule.onNodeWithTag(SettingsTestTags.ALL_TAB).assertIsOff()
-            composeRule.onNodeWithTag(SettingsTestTags.DEFAULT_TAB).assertTextContains("OTPs")
+            composeRule.onNodeWithTag(SettingsTestTags.GROUP_SENDERS).assertIsDisplayed()
+            composeRule.onNodeWithTag(SettingsTestTags.OTP_AUTO_DELETE).performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithText("All messages tab").assertDoesNotExist()
+            composeRule.onNodeWithText("Default tab").assertDoesNotExist()
             composeRule.onNodeWithContentDescription("Back").assertIsDisplayed()
         }
 
-        assertFalse(AppSettings.getAllTabEnabled(context))
+        assertTrue(AppSettings.getAllTabEnabled(context))
         assertFalse(AppSettings.getPromoNotificationsEnabled(context))
-        assertEquals(AppSettings.DefaultTab.OTP, AppSettings.getDefaultTab(context))
+        assertEquals(AppSettings.DefaultTab.ALL, AppSettings.getDefaultTab(context))
     }
 
     @Test

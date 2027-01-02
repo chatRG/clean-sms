@@ -10,14 +10,11 @@ import kotlin.time.Duration.Companion.milliseconds
 object AppSettings {
     enum class DefaultTab { OTP, PERSONAL, TRANSACTIONAL, SERVICE, PROMOTIONAL, GOVERNMENT, ALL }
 
-    enum class FontFamily { SANS_SERIF, MONOSPACE, SYSTEM }
-
     private const val PREFS_NAME = "CleanSmsPrefs"
     private const val KEY_THEME = "theme_mode"
     private const val KEY_DEFAULT_TAB = "default_tab"
     private const val KEY_PROMO_NOTIFICATIONS_ENABLED = "promo_notifications_enabled"
     private const val KEY_ALL_TAB_ENABLED = "all_tab_enabled"
-    private const val KEY_FONT_FAMILY = "font_family"
     private const val KEY_SHOW_SENDER_LOGOS = "show_sender_logos"
     private const val KEY_HIDE_AMOUNTS = "hide_amounts"
     private const val KEY_WHATS_NEW_SEEN = "whats_new_seen_version"
@@ -46,7 +43,7 @@ object AppSettings {
         if (prefs.contains(KEY_DEFAULT_TAB)) {
             try {
                 val ordinal = prefs.getInt(KEY_DEFAULT_TAB, -1)
-                if (ordinal >= 0) return DefaultTab.entries.getOrNull(ordinal) ?: DefaultTab.OTP
+                if (ordinal >= 0) return DefaultTab.entries.getOrNull(ordinal) ?: DefaultTab.ALL
             } catch (_: ClassCastException) {
                 val migratedTab = when (prefs.getString(KEY_DEFAULT_TAB, null)) {
                     "OTP", "OTPs" -> DefaultTab.OTP
@@ -56,13 +53,13 @@ object AppSettings {
                     "Promotions" -> DefaultTab.PROMOTIONAL
                     "Government", "Governmental" -> DefaultTab.GOVERNMENT
                     "All" -> DefaultTab.ALL
-                    else -> DefaultTab.OTP
+                    else -> DefaultTab.ALL
                 }
                 setDefaultTab(context, migratedTab)
                 return migratedTab
             }
         }
-        return DefaultTab.OTP
+        return DefaultTab.ALL
     }
 
     fun setDefaultTab(context: Context, tab: DefaultTab) {
@@ -165,23 +162,12 @@ object AppSettings {
 
     fun getAllTabEnabled(context: Context): Boolean {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(KEY_ALL_TAB_ENABLED, false)
+            .getBoolean(KEY_ALL_TAB_ENABLED, true)
     }
 
     fun setAllTabEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit { putBoolean(KEY_ALL_TAB_ENABLED, enabled) }
-    }
-
-    fun getFontFamily(context: Context): FontFamily {
-        val ordinal = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getInt(KEY_FONT_FAMILY, FontFamily.SANS_SERIF.ordinal)
-        return FontFamily.entries.getOrNull(ordinal) ?: FontFamily.SANS_SERIF
-    }
-
-    fun setFontFamily(context: Context, family: FontFamily) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit { putInt(KEY_FONT_FAMILY, family.ordinal) }
     }
 
     private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"

@@ -46,7 +46,6 @@ class NewMessageActivity : AppCompatActivity() {
     private var sending = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        FontThemeHelper.apply(this)
         AppCompatDelegate.setDefaultNightMode(AppSettings.getThemeMode(this))
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

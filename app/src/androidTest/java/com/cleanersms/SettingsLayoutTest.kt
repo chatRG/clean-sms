@@ -31,11 +31,12 @@ class SettingsLayoutTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun themeAndFontSegmentedRowsHaveTheSameHeight() {
-        ActivityScenario.launch<SettingsActivity>(SettingsActivity.intent(context, SettingsSection.APPEARANCE)).use {
-            val theme = composeRule.onNodeWithText("Light").getBoundsInRoot()
-            val font = composeRule.onAllNodesWithText("Hello!").onFirst().getBoundsInRoot()
-            assertEquals((theme.bottom - theme.top).value, (font.bottom - font.top).value, 0.5f)
+    fun themeSelectorIsOnTheMainSettingsScreen() {
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            composeRule.onNodeWithText("Light").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithText("Dark").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithText("System").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithText("Font").assertDoesNotExist()
         }
     }
 

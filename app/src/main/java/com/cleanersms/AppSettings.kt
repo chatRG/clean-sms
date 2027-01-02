@@ -144,9 +144,9 @@ object AppSettings {
     }
 
     /** Whether the "press and hold a tab to move it" tip was shown. */
-    /** One conversation per business and category, see [SenderGroups]. */
+    /** One conversation per business and category, see [SenderGroups]. Off by default. */
     fun getGroupSenders(context: Context): Boolean =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean("group_senders", true)
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean("group_senders", false)
 
     fun setGroupSenders(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit { putBoolean("group_senders", enabled) }

@@ -66,7 +66,7 @@ class SenderRulesTest {
 
     @After
     fun cleanUp() {
-        AppSettings.setGroupSenders(context, true)
+        AppSettings.setGroupSenders(context, false)
         SenderRule.entries.forEach { SenderRules.set(context, it, listOf(OLDER, NEWER, GROUP_A, GROUP_B, GROUP_OTHER_ROUTE), on = false) }
         listOf(OLDER, NEWER, GROUP_A, GROUP_B, GROUP_OTHER_ROUTE).forEach { context.contentResolver.delete(Telephony.Sms.CONTENT_URI, "${Telephony.Sms.ADDRESS} = ?", arrayOf(it)) }
     }

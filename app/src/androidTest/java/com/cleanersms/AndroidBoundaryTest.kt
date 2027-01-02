@@ -56,6 +56,7 @@ class AndroidBoundaryTest {
         assertEquals(AppSettings.DefaultTab.ALL, AppSettings.getDefaultTab(context))
         assertTrue(AppSettings.getPromoNotificationsEnabled(context))
         assertTrue(AppSettings.getAllTabEnabled(context))
+        assertFalse(AppSettings.getGroupSenders(context))
 
         AppSettings.setThemeMode(context, AppSettings.THEME_LIGHT)
         AppSettings.setPromoNotificationsEnabled(context, false)
@@ -65,6 +66,11 @@ class AndroidBoundaryTest {
         assertFalse(AppSettings.getAllTabEnabled(context))
         AppSettings.setAllTabEnabled(context, true)
         assertTrue(AppSettings.getAllTabEnabled(context))
+
+        AppSettings.setGroupSenders(context, true)
+        assertTrue(AppSettings.getGroupSenders(context))
+        AppSettings.setGroupSenders(context, false)
+        assertFalse(AppSettings.getGroupSenders(context))
 
         mapOf(
             "OTPs" to AppSettings.DefaultTab.OTP,

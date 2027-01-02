@@ -1,7 +1,8 @@
 package com.cleanersms
 
+import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.test.platform.app.InstrumentationRegistry
@@ -42,13 +43,14 @@ class SettingsLayoutTest {
 
     @Test
     fun aSettingsHelpButtonExplainsItWithoutSwitchingIt() {
+        context.getSharedPreferences("CleanSmsPrefs", Context.MODE_PRIVATE).edit().remove("group_senders").commit()
         ActivityScenario.launch<SettingsActivity>(SettingsActivity.intent(context, SettingsSection.INBOX)).use {
             val row = composeRule.onNodeWithTag(SettingsTestTags.GROUP_SENDERS)
-            row.performScrollTo().assertIsOn()
+            row.performScrollTo().assertIsOff()
             composeRule.onNodeWithContentDescription("Help with Group by sender").performClick()
             composeRule.onNodeWithText("Your messages aren't changed", substring = true).assertIsDisplayed()
             composeRule.onNodeWithText("OK").performClick()
-            row.assertIsOn()
+            row.assertIsOff()
         }
     }
 

@@ -58,7 +58,7 @@
         <item>A business can message you from several sender IDs, like VM-HDFCBK-T and JD-HDFCBK-T. This shows them as one conversation, HDFCBK.</item>
         <item>Its transactions, service messages and promotions stay in their own tabs.</item>
         <item>Pin, mute and block cover the whole group, even IDs that haven\'t messaged you yet. An ID you block while this is off blocks its whole group once it\'s on, OTPs included.</item>
-        <item>Your messages aren\'t changed. Switch it off any time to see each sender ID separately again.</item>
+        <item>Your messages aren\'t changed. Switch it off any time to see each sender ID separately.</item>
     </string-array>
     <string name="settings_title">Settings</string>
     <string name="settings_background_title">Background running</string>

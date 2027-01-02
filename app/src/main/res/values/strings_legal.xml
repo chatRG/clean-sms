@@ -5,7 +5,7 @@
     <string name="legal_effective_date">Effective 30 October 2026</string>
 
     <!-- Privacy policy -->
-    <string name="legal_privacy_intro_source">This policy covers Cleaner SMS (the \"App\"), an SMS app for Android. Its source code is public on GitHub at https://github.com/chatRG/clean-sms.</string>
+    <string name="legal_privacy_intro_source">This policy covers Cleaner SMS (the \"App\"), an SMS app for Android. Its source code is public on GitHub.</string>
     <string name="legal_privacy_intro_summary">In short: your messages are read and organised only on your phone. The App has no internet permission, so it cannot send your messages, contacts or anything else to the maintainers or to anyone else. The maintainers receive none of your data.</string>
     <string name="legal_privacy_access_heading">What the App accesses, and why</string>
     <string name="legal_privacy_access_sms">SMS and MMS (read, receive and send, as your default SMS app): to show, receive and send your messages. The App writes to Android\'s message store to save the messages you receive and send, mark them read, and delete messages when you ask it to or when you turn on automatic OTP deletion.</string>
@@ -39,12 +39,12 @@
     <string name="legal_privacy_changes_heading">Changes</string>
     <string name="legal_privacy_changes_body">If this policy changes, the new version will be shown in the App with a new effective date.</string>
     <string name="legal_privacy_contact_heading">Contact</string>
-    <string name="legal_privacy_contact_body">Questions about privacy? Open an issue at https://github.com/chatRG/clean-sms/issues.</string>
+    <string name="legal_privacy_contact_body">Questions about privacy? Open an issue in the project\'s GitHub issue tracker.</string>
 
     <!-- Terms & conditions -->
     <string name="legal_terms_intro_body">These terms apply to Cleaner SMS (the \"App\"), an SMS app for Android. By installing or using the App you agree to them. How the App handles your data is described in the Privacy policy.</string>
     <string name="legal_terms_app_heading">The App</string>
-    <string name="legal_terms_app_body">The App is free. Its source code is public on GitHub at https://github.com/chatRG/clean-sms. The maintainers may change the App, or stop offering it, at any time.</string>
+    <string name="legal_terms_app_body">The App is free. Its source code is public on GitHub. The maintainers may change the App, or stop offering it, at any time.</string>
     <string name="legal_terms_default_heading">Using it as your default SMS app</string>
     <string name="legal_terms_default_body">To work, the App needs to be your default SMS app, which means it receives, sends and stores all of your SMS. You can switch to another SMS app at any time in Android\'s settings; your messages stay on your phone.</string>
     <string name="legal_terms_responsibilities_heading">Your responsibilities</string>
@@ -59,7 +59,7 @@
     <string name="legal_terms_trai_body">When you report a message, the App sends the complaint SMS to 1909 from your SIM, in your name. You are responsible for what you report. Complaints are handled by your mobile operator and TRAI; the maintainers are not involved in them.</string>
     <string name="legal_terms_trademarks_heading">Trademarks and Sender Logos</string>
     <string name="legal_terms_trademarks_ownership">All brand names, logos and trademarks shown in the App belong to their respective owners. They are used only to identify the sender of a message and do not imply any affiliation with or endorsement by those companies. A logo is shown only when the sender\'s header is registered to that company in India\'s DLT registry.</string>
-    <string name="legal_terms_trademarks_removal">Rights holders can request removal of a logo by opening an issue at https://github.com/chatRG/clean-sms/issues. Requests are handled promptly.</string>
+    <string name="legal_terms_trademarks_removal">Rights holders can request removal of a logo by opening an issue in the project\'s GitHub issue tracker. Requests are handled promptly.</string>
     <string name="legal_terms_warranty_heading">No warranty</string>
     <string name="legal_terms_warranty_body">The App is provided \"as is\", without warranties of any kind. To the extent the law allows, the maintainers are not liable for any loss arising from using the App, including missed, delayed or deleted messages.</string>
     <string name="legal_terms_law_heading">Governing law</string>
@@ -67,5 +67,5 @@
     <string name="legal_terms_changes_heading">Changes</string>
     <string name="legal_terms_changes_body">If these terms change, the new version will be shown in the App with a new effective date.</string>
     <string name="legal_terms_contact_heading">Contact</string>
-    <string name="legal_terms_contact_body">Questions about these terms? Open an issue at https://github.com/chatRG/clean-sms/issues.</string>
+    <string name="legal_terms_contact_body">Questions about these terms? Open an issue in the project\'s GitHub issue tracker.</string>
 </resources>

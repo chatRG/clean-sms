@@ -15,14 +15,14 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.chatrg.cleanersms"
+    namespace = "com.cleanersms"
     compileSdk {
         // Compose 1.13 (BOM 2026.12) needs the 37.1 platform
         version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {
-        applicationId = "com.chatrg.cleanersms"
+        applicationId = "com.cleanersms"
         minSdk = 33
         targetSdk = 36
         versionCode = 40600

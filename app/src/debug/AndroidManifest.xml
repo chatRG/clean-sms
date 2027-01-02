@@ -9,7 +9,7 @@
             android:exported="true"
             android:permission="android.permission.DUMP">
             <intent-filter>
-                <action android:name="com.chatrg.cleanersms.DEBUG_SEED" />
+                <action android:name="com.cleanersms.DEBUG_SEED" />
             </intent-filter>
         </receiver>
     </application>

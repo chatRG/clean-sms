@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 env:
-  PACKAGE: com.chatrg.cleanersms
+  PACKAGE: com.cleanersms
 
 jobs:
   check:

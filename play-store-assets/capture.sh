@@ -6,7 +6,7 @@
 # Usage: ./gradlew installDebug && play-store-assets/capture.sh   then   play-store-assets/render.sh
 set -euo pipefail
 cd "$(dirname "$0")"
-PKG=com.chatrg.cleanersms
+PKG=com.cleanersms
 RAW=raw
 
 shot() { sleep "${2:-1.5}"; adb exec-out screencap -p > "$RAW/$1.png"; }

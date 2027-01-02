@@ -33,7 +33,7 @@ A fast, private, offline SMS app for Android — Material 3 Expressive, no accou
 
 ## Install
 
-Download the latest APK from [Releases](https://github.com/chatRG/clean-sms/releases/latest) — Android 13 or newer. It needs SMS permissions and to be set as the default SMS app.
+Download the latest APK from the Releases page — Android 13 or newer. It needs SMS permissions and to be set as the default SMS app.
 
 ## Build
 

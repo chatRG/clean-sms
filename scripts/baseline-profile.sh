@@ -8,20 +8,20 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export ANDROID_SERIAL="${ANDROID_SERIAL:-emulator-5554}"
-# The generator installs com.chatrg.cleanersms itself; never let that replace the Play build on a phone
+# The generator installs com.cleanersms itself; never let that replace the Play build on a phone
 [[ $ANDROID_SERIAL == emulator-* ]] || { echo "Run on an emulator, not $ANDROID_SERIAL"; exit 1; }
 OUT=app/src/release/generated/baselineProfiles
-PKG=com.chatrg.cleanersms.baselineprofile
+PKG=com.cleanersms.baselineprofile
 
 # Give the journeys threads to open: seed through the debug build, which shares the SMS provider
-D=com.chatrg.cleanersms.debug
+D=com.cleanersms.debug
 ./gradlew -q installDebug
 adb shell cmd role add-role-holder android.app.role.SMS $D 0
 adb shell pm grant $D android.permission.READ_CONTACTS
 adb shell pm grant $D android.permission.WRITE_CONTACTS
 adb logcat -c
 # -f 0x20: a fresh install is in the stopped state, which drops broadcasts otherwise
-adb shell am broadcast -f 0x20 -p $D -a com.chatrg.cleanersms.DEBUG_SEED >/dev/null
+adb shell am broadcast -f 0x20 -p $D -a com.cleanersms.DEBUG_SEED >/dev/null
 timeout 60 sh -c 'until adb logcat -d -s DebugSeedReceiver | grep -q "Seeded "; do sleep 1; done' || echo "Seed not confirmed; continuing anyway"
 
 if [[ ${1:-} == --benchmark ]]; then

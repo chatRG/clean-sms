@@ -18,7 +18,7 @@ Clean SMS is a privacy-focused Android SMS messaging client written in Kotlin. I
 ## Project Structure
 
 ```
-app/src/main/java/com/chatrg/cleanersms/
+app/src/main/java/com/cleanersms/
 ├── MainActivity.kt              # Inbox host: onboarding, permissions, navigation
 ├── InboxViewModel.kt            # Inbox state + SMS provider work (survives rotation)
 ├── AppSettings.kt               # User preferences (SharedPreferences)
@@ -48,7 +48,7 @@ app/src/main/java/com/chatrg/cleanersms/
 
 ### Build & Install Commands
 
-Debug builds install as `com.chatrg.cleanersms.debug` ("Clean SMS Debug", icon with an Android badge), next to the Play Store app, so a phone never has to give up the stable version for testing. Use the `.debug` package in adb commands for debug builds.
+Debug builds install as `com.cleanersms.debug` ("Clean SMS Debug", icon with an Android badge), next to the Play Store app, so a phone never has to give up the stable version for testing. Use the `.debug` package in adb commands for debug builds.
 
 ```bash
 # Install debug APK on connected device (primary workflow command)
@@ -112,37 +112,37 @@ adb devices
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 # Uninstall app
-adb uninstall com.chatrg.cleanersms.debug
+adb uninstall com.cleanersms.debug
 
 # View logs from app
 adb logcat | grep -i cleansms
 
 # Launch app after install
-adb shell am start -n com.chatrg.cleanersms.debug/com.chatrg.cleanersms.MainActivity
+adb shell am start -n com.cleanersms.debug/com.cleanersms.MainActivity
 
 # Full workflow: build, install, and launch
-./gradlew installDebug && adb shell am start -n com.chatrg.cleanersms.debug/com.chatrg.cleanersms.MainActivity
+./gradlew installDebug && adb shell am start -n com.cleanersms.debug/com.cleanersms.MainActivity
 ```
 
 ### Seeding test messages (debug builds only)
 
-[DebugSeedReceiver](app/src/debug/java/com/chatrg/cleanersms/DebugSeedReceiver.kt) populates the inbox with curated messages covering every TRAI category, all 4 OTP detection strategies, OTP false-positive guards (PNRs, order numbers, monetary-only), Airtel-SPAM-prefixed spam, and a mix of read/unread. Useful for UI testing on a fresh emulator.
+[DebugSeedReceiver](app/src/debug/java/com/cleanersms/DebugSeedReceiver.kt) populates the inbox with curated messages covering every TRAI category, all 4 OTP detection strategies, OTP false-positive guards (PNRs, order numbers, monetary-only), Airtel-SPAM-prefixed spam, and a mix of read/unread. Useful for UI testing on a fresh emulator.
 
 One-time setup on a new device:
 ```bash
 ./gradlew installDebug
 # Grant the SMS role so the app has WRITE_SMS (required to insert into the SMS provider)
-adb shell cmd role add-role-holder android.app.role.SMS com.chatrg.cleanersms.debug 0
+adb shell cmd role add-role-holder android.app.role.SMS com.cleanersms.debug 0
 ```
 
 Seed or re-seed (clears its own prior rows, leaves real messages alone):
 ```bash
-adb shell am broadcast -p com.chatrg.cleanersms.debug -a com.chatrg.cleanersms.DEBUG_SEED
+adb shell am broadcast -p com.cleanersms.debug -a com.cleanersms.DEBUG_SEED
 ```
 
 For performance testing, generate up to 5,000 messages across 500 threads. Keep the app open until the completion toast appears:
 ```bash
-adb shell am broadcast -p com.chatrg.cleanersms.debug -a com.chatrg.cleanersms.DEBUG_SEED --ei count 5000
+adb shell am broadcast -p com.cleanersms.debug -a com.cleanersms.DEBUG_SEED --ei count 5000
 ```
 
 Seeded rows are tagged via `service_center=CLEAN_SMS_DEBUG_SEED`. The receiver only exists in the `debug` source set, so release builds are unaffected.
@@ -189,7 +189,7 @@ Enduring rules that govern all changes. PR descriptions should call out any devi
 - Runtime permissions requested only when needed; features requiring the Default SMS Role must degrade gracefully when not granted.
 
 ### Build & Release
-- Use debug builds for iterative development (`./gradlew installDebug`). After install, auto-relaunch with `adb shell am start -n com.chatrg.cleanersms.debug/com.chatrg.cleanersms.MainActivity` to verify.
+- Use debug builds for iterative development (`./gradlew installDebug`). After install, auto-relaunch with `adb shell am start -n com.cleanersms.debug/com.cleanersms.MainActivity` to verify.
 - Reserve release builds for final testing or production.
 - Builds must be lint-clean (or suppression justified). Deprecated APIs (e.g. `SmsManager.getDefault()`) tracked for replacement.
 
